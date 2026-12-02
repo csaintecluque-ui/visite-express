@@ -10,8 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/app.css?v=1.0.0">
-  <link rel="stylesheet" href="css/visite.css?v=1.0.0">
+  <link rel="stylesheet" href="css/app.css?v=1.0.2">
+  <link rel="stylesheet" href="css/visite.css?v=1.0.2">
   <script>
     try {
       const t = localStorage.getItem('vx-theme');
@@ -108,10 +108,15 @@
       <p id="camera-erreur-texte"></p>
       <button id="btn-camera-natif-2" class="btn btn--principal" type="button">Utiliser l'appareil photo du téléphone</button>
     </div>
-    <div id="dictee-voile" class="dictee" hidden>
-      <p id="dictee-cible" class="dictee__cible"></p>
-      <p id="dictee-texte" class="dictee__texte"></p>
-      <button id="btn-dictee-stop" class="btn btn--principal" type="button">✓ Terminer la note</button>
+    <div id="note-feuille" class="note-feuille" hidden>
+      <p id="note-cible" class="note-feuille__cible"></p>
+      <textarea id="note-texte" rows="4" placeholder="Touchez 🎤 sur le clavier et parlez…"></textarea>
+      <p id="note-etat" class="note-feuille__etat" hidden></p>
+      <div class="note-feuille__actions">
+        <button id="btn-note-auto" class="btn" type="button" hidden>🎙 Dictée auto</button>
+        <button id="btn-note-annuler" class="btn" type="button">Annuler</button>
+        <button id="btn-note-ok" class="btn btn--principal" type="button">✓ Enregistrer</button>
+      </div>
     </div>
   </main>
   <div id="capture-derniere" class="derniere" hidden>
@@ -124,7 +129,7 @@
       <img id="camera-derniere" alt="" hidden><span id="camera-nb">0</span>
     </button>
     <button id="btn-declencher" class="declencheur" type="button" aria-label="Prendre la photo"><span></span></button>
-    <button id="btn-note" class="micro-geant" type="button" aria-label="Dicter une note sur la dernière photo">🎤<small>Note</small></button>
+    <button id="btn-note" class="micro-geant" type="button" aria-label="Ajouter une note à la dernière photo">🎤<small>Note</small></button>
   </div>
   <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
 </section>
@@ -235,12 +240,13 @@
       <h1 class="barre__titre">Fiche bâtiment</h1>
       <p id="batiment-sous-titre" class="barre__sous"></p>
     </div>
+    <button id="btn-lignes" class="icone-btn" type="button" aria-label="Modifier les lignes de la fiche" title="Ajouter, retirer, déplacer des lignes">✎</button>
   </header>
   <main class="contenu contenu--fiche">
     <form id="form-batiment" class="formulaire" autocomplete="off"></form>
   </main>
   <div class="barre-bas barre-bas--fixe">
-    <button class="btn btn--principal btn--plein" data-retour type="button">✓ Terminé</button>
+    <button id="btn-fin-fiche" class="btn btn--principal btn--plein" type="button">✓ Terminé</button>
   </div>
 </section>
 
@@ -320,6 +326,23 @@
   </form>
 </dialog>
 
+<dialog id="d-ligne" class="fenetre">
+  <form id="form-ligne" class="fenetre__corps">
+    <h2>Ajouter une ligne</h2>
+    <label class="champ"><span>Libellé *</span>
+      <input id="fl-libelle" type="text" placeholder="Ex. : Toiture-terrasse accessible" autocomplete="off"></label>
+    <p class="bloc__sous">Type de réponse</p>
+    <div id="fl-types" class="puces"></div>
+    <label id="fl-options-champ" class="champ" hidden><span>Choix proposés (séparés par des virgules)</span>
+      <input id="fl-options" type="text" placeholder="Ex. : Bac acier, Tuiles, Fibres-ciment, Terrasse" autocomplete="off"></label>
+    <label class="champ"><span>Où la placer</span><select id="fl-section"></select></label>
+    <div class="fenetre__actions">
+      <button type="button" class="btn" data-fermer>Annuler</button>
+      <button type="submit" class="btn btn--principal">Ajouter</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="d-piece" class="fenetre fenetre--large">
   <div class="fenetre__corps">
     <h2>Choisir la pièce</h2>
@@ -376,6 +399,8 @@
       <button class="segment__btn" data-theme-choix="clair" type="button">Clair</button>
       <button class="segment__btn" data-theme-choix="sombre" type="button">Sombre</button>
     </div>
+    <p class="bloc__sous">Dictée des notes</p>
+    <label class="case"><input id="r-dictee-auto" type="checkbox"><span>Dictée automatique du navigateur <span class="discret">— décoché : micro du clavier du téléphone (recommandé sur iPhone, fonctionne hors ligne)</span></span></label>
     <p class="bloc__sous">Signature des mails et en-tête du compte rendu</p>
     <label class="champ"><span>Nom</span><input id="r-operateur" type="text" autocomplete="name"></label>
     <label class="champ"><span>Fonction</span><input id="r-fonction" type="text" placeholder="Ex. : Responsable commercial" autocomplete="organization-title"></label>
@@ -412,13 +437,13 @@
 
 <script src="lib/jszip.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="js/core.js?v=1.0.0"></script>
-<script src="js/visites.js?v=1.0.0"></script>
-<script src="js/capture.js?v=1.0.0"></script>
-<script src="js/photo.js?v=1.0.0"></script>
-<script src="js/annotation.js?v=1.0.0"></script>
-<script src="js/batiment.js?v=1.0.0"></script>
-<script src="js/cloture.js?v=1.0.0"></script>
+<script src="js/core.js?v=1.0.2"></script>
+<script src="js/visites.js?v=1.0.2"></script>
+<script src="js/capture.js?v=1.0.2"></script>
+<script src="js/photo.js?v=1.0.2"></script>
+<script src="js/annotation.js?v=1.0.2"></script>
+<script src="js/batiment.js?v=1.0.2"></script>
+<script src="js/cloture.js?v=1.0.2"></script>
 <script>RP.demarrer();</script>
 </body>
 </html>

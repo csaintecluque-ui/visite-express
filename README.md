@@ -4,12 +4,12 @@ Appli web installable (PWA) pour les visites commerciales avant devis : photos c
 
 ## Déroulé d'une visite
 
-1. **Nouvelle visite** : nom du client ou du site, adresse (bouton GPS). La caméra s'ouvre directement.
+1. **Nouvelle visite** : nom du client ou du site, adresse (bouton GPS). On arrive sur le tableau de bord de la visite.
 2. **Photos & notes** : choisir la pièce une fois en haut (« pièce collante »), puis enchaîner les photos.
-   - 🎤 **Note** : dicte une note rattachée à la dernière photo (sans photo : note générale de la visite).
+   - 🎤 **Note** : ouvre une note rattachée à la dernière photo (sans photo : note générale de la visite), curseur déjà dans le champ : on touche le micro du clavier du téléphone et on parle, puis « Enregistrer ».
    - **⚑ Plus tard** : marque la dernière photo « à annoter » pour la reprendre au bureau.
    - **◎ Repères** : ouvre la photo ; chaque toucher pose un repère numéroté (1, 2, 3…), un toucher sur un repère l'enlève.
-3. **Fiche bâtiment** : type de bien, propriété, occupation, date du permis, bâtiments, niveaux, lots, surface, sous-sol, combles, chauffage, énergie, contact, notes générales, le tout en touchant des choix ou des compteurs +/−.
+3. **Fiche bâtiment** : remplie en touchant des choix ou des compteurs +/−. Les lignes s'adaptent à chaque visite : **＋ Ajouter une ligne** (oui/non, choix, nombre, texte, section), **✎** pour retirer, renommer, déplacer ou modifier les choix. « En faire mon modèle » reprend la fiche pour les visites suivantes.
 4. **Clôturer** : résumé texte (devis, Registre, BlueGen), mail des documents manquants pré-coché d'après la fiche, compte rendu PDF, sauvegarde ZIP.
 
 ## Mise en ligne sur GitHub Pages
@@ -25,7 +25,8 @@ Pour publier une mise à jour : changer `VERSION` dans `sw.js` (et les `?v=` dan
 ## Réseau
 
 - **Sans réseau** : photos, pièces, repères, fiche, résumé, mail, PDF et ZIP fonctionnent.
-- **Avec réseau seulement** : dictée du navigateur (sinon l'appli ouvre une saisie au clavier, où le micro du clavier du téléphone prend le relais) et adresse retrouvée depuis le GPS.
+- **Dictée** : par défaut, micro du clavier du téléphone (fonctionne hors ligne sur iPhone et Android). La dictée automatique du navigateur peut être activée dans ⚙ Réglages ; elle demande le réseau et reste moins fiable sur iPhone.
+- **Avec réseau seulement** : adresse retrouvée depuis le GPS.
 
 ## Sauvegardes
 

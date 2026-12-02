@@ -53,8 +53,15 @@
   position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 3; padding: 14px; border-radius: 14px;
   background: rgba(8, 10, 20, .86); color: #fff; display: grid; gap: 10px; backdrop-filter: blur(4px);
 }
-.dictee__cible { margin: 0; font-size: 13px; font-weight: 700; color: #b8f5d0; }
-.dictee__texte { margin: 0; font-size: 18px; line-height: 1.4; max-height: 30vh; overflow: auto; }
+.note-feuille {
+  position: absolute; left: 8px; right: 8px; top: 8px; z-index: 4; padding: 12px; border-radius: 14px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 12px 34px #000a; display: grid; gap: 8px;
+}
+.note-feuille textarea { min-height: 120px; font-size: 17px; }
+.note-feuille__cible { margin: 0; font-weight: 800; font-size: 14px; color: var(--accent); }
+.note-feuille__etat { margin: 0; font-size: 13px; color: var(--ink-2); }
+.note-feuille__actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+#btn-note-auto.micro--actif { background: var(--danger); border-color: var(--danger); color: #fff; }
 
 /* ---------- Fiche photo ---------- */
 .fiche__visuel--reperes { touch-action: manipulation; }
@@ -96,3 +103,21 @@ a.btn { text-decoration: none; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .alerte, :root:not([data-theme="light"]) #btn-filtre-annoter { background: #3a2c00; color: #ffd98a; border-color: #6b5200; }
 }
+
+/* ---------- Fiche bâtiment : lignes modifiables ---------- */
+select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.ligne-infos--fiche { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.lien--petit { font-size: 13px; padding: 2px 0; justify-self: start; }
+.alerte--info { background: var(--accent-doux); color: var(--ink); border-color: transparent; font-weight: 500; margin-bottom: 8px; }
+:root[data-theme="dark"] .alerte--info { background: var(--accent-doux); color: var(--ink); border-color: transparent; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .alerte--info { background: var(--accent-doux); color: var(--ink); border-color: transparent; } }
+.ligne-edit { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ligne-edit--titre { border-top: 2px solid var(--accent); margin-top: 10px; }
+.ligne-edit--titre .ligne-edit__nom { color: var(--accent); }
+.ligne-edit__textes { flex: 1; display: grid; gap: 2px; }
+.ligne-edit__nom { border: 0; background: none; padding: 0; text-align: left; font-weight: 800; font-size: 15px; }
+.ligne-edit__type { font-size: 12px; color: var(--ink-2); }
+.ligne-edit__actions { display: flex; gap: 4px; flex: none; }
+.mini { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 17px; font-weight: 700; }
+.mini--danger { color: var(--danger); }
+.pile--fiche { margin-top: 18px; }

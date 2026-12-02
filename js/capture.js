@@ -2,7 +2,7 @@
    capture.js — prise de vue en enchaînement pendant la visite.
    • La pièce choisie en haut est « collante » : toutes les photos
      suivantes la prennent, jusqu'au prochain changement.
-   • Le bouton 🎤 dicte une note rattachée à la DERNIÈRE photo prise
+   • Le bouton 🎤 ouvre une note rattachée à la DERNIÈRE photo prise
      (ou à la note générale de la visite s'il n'y en a pas encore).
    • ⚑ marque la dernière photo « à annoter plus tard » ; ◎ ouvre la
      photo pour poser des repères numérotés en un toucher.
@@ -153,45 +153,73 @@
     } finally { occupe = false; }
   }
 
-  /* ================================================================ Note vocale */
-  async function note() {
-    if (RP.dictee.active) { RP.dictee.arreter(); return; }
+  /* ================================================================ Note
+     Par défaut : la fenêtre de note s'ouvre avec le curseur dans le champ,
+     le clavier du téléphone apparaît et son micro sert à dicter (fiable,
+     hors ligne). La dictée du navigateur n'est utilisée que si elle est
+     activée dans les réglages. */
+  let cibleNote = null;
+  const feuille = () => $('#note-feuille');
+  function ouvrirNote() {
+    if (!feuille().hidden) { enregistrerNote(); return; }
     const d = RP.etat.dossier;
-    const cible = derniere;
-    const numero = total;
-    const titre = cible ? `Note de la photo ${numero}` : 'Note générale de la visite';
-    const lire = () => (cible ? cible.observation : d.fiche.notes) || '';
-    const ecrire = async (v) => {
-      if (cible) { cible.observation = v; await RP.db.ecrire('photos', cible); } else d.fiche.notes = v;
-      await RP.majDossier(d);
-      majDerniere();
-    };
-    let texte = lire();
-    const depart = texte;
-    let echec = false;
-    const voile = $('#dictee-voile');
+    cibleNote = { photo: derniere, numero: total };
+    $('#note-cible').textContent = derniere ? `Note de la photo ${total}` : 'Note générale de la visite';
+    const t = $('#note-texte');
+    t.value = (derniere ? derniere.observation : d.fiche.notes) || '';
+    feuille().hidden = false;
+    $('#btn-note-auto').hidden = !RP.dictee.auto;
+    if (RP.dictee.auto) {
+      RP.etat_('#note-etat', '');
+      dicterAuto();
+    } else {
+      RP.etat_('#note-etat', 'Touchez 🎤 sur le clavier et parlez, puis « Enregistrer ».');
+      RP.dictee.clavier(t);   /* appel direct dans le toucher : le clavier s'ouvre aussi sur iPhone */
+    }
+  }
+  function fermerNote() {
+    RP.dictee.arreter();
+    feuille().hidden = true;
+    $('#note-texte').blur();
+    cibleNote = null;
+  }
+  async function enregistrerNote() {
+    if (!cibleNote) { fermerNote(); return; }
+    const d = RP.etat.dossier;
+    const { photo, numero } = cibleNote;
+    const v = $('#note-texte').value.trim();
+    fermerNote();
+    if (photo) {
+      if (v === (photo.observation || '').trim()) return;
+      photo.observation = v;
+      await RP.db.ecrire('photos', photo);
+    } else {
+      if (v === (d.fiche.notes || '').trim()) return;
+      d.fiche.notes = v;
+    }
+    await RP.majDossier(d);
+    majDerniere();
+    RP.toast(photo ? `Note enregistrée sur la photo ${numero}` : 'Note générale enregistrée');
+  }
+  function dicterAuto() {
+    const b = $('#btn-note-auto');
+    if (RP.dictee.active) { RP.dictee.arreter(); return; }
+    const t = $('#note-texte');
+    let base = t.value;
     const ok = RP.dictee.demarrer({
-      surFinal: (t) => { texte = RP.dictee.ajouter(texte, t); $('#dictee-texte').textContent = texte; ecrire(texte); },
-      surProvisoire: (t) => { $('#dictee-texte').textContent = t ? RP.dictee.ajouter(texte, t) : (texte || 'Parlez…'); },
-      surErreur: async (code) => {
-        if (code === 'no-speech') return;
-        echec = true;
-        voile.hidden = true;
-        $('#btn-note').classList.remove('micro--actif');
-        const v = await RP.saisirNote(titre, RP.dictee.message(code), lire());
-        if (v != null) { await ecrire(v); RP.toast('Note enregistrée'); }
-      },
+      surFinal: (s) => { base = RP.dictee.ajouter(base, s); t.value = base; },
+      surProvisoire: (s) => { t.value = s ? RP.dictee.ajouter(base, s) : base; },
+      surErreur: (code) => { if (code !== 'no-speech') RP.etat_('#note-etat', RP.dictee.message(code)); },
       surFin: () => {
-        voile.hidden = true;
-        $('#btn-note').classList.remove('micro--actif');
-        if (!echec && texte !== depart) RP.toast(cible ? `Note ajoutée à la photo ${numero}` : 'Note générale enregistrée');
+        b.classList.remove('micro--actif');
+        b.textContent = '🎙 Dictée auto';
+        if ($('#note-etat').textContent.startsWith('À l\'écoute')) RP.etat_('#note-etat', '');
       },
     });
     if (ok) {
-      $('#dictee-cible').textContent = '🎤 ' + titre;
-      $('#dictee-texte').textContent = texte || 'Parlez…';
-      voile.hidden = false;
-      $('#btn-note').classList.add('micro--actif');
+      b.classList.add('micro--actif');
+      b.textContent = '⏹ Arrêter';
+      RP.etat_('#note-etat', 'À l\'écoute…');
     }
   }
 
@@ -206,8 +234,10 @@
 
   function init() {
     $('#btn-declencher').addEventListener('click', capturer);
-    $('#btn-note').addEventListener('click', note);
-    $('#btn-dictee-stop').addEventListener('click', () => RP.dictee.arreter());
+    $('#btn-note').addEventListener('click', ouvrirNote);
+    $('#btn-note-ok').addEventListener('click', enregistrerNote);
+    $('#btn-note-annuler').addEventListener('click', fermerNote);
+    $('#btn-note-auto').addEventListener('click', dicterAuto);
     $('#btn-derniere-drapeau').addEventListener('click', async () => {
       if (!derniere) return;
       derniere.aAnnoter = !derniere.aAnnoter;
@@ -234,16 +264,16 @@
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (RP.nav.courant !== 'e-capture' || RP.$('dialog[open]') || e.repeat) return;
+      if (RP.nav.courant !== 'e-capture' || RP.$('dialog[open]') || e.repeat || !feuille().hidden) return;
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); capturer(); }
-      if (e.key.toLowerCase() === 'n') note();
+      if (e.key.toLowerCase() === 'n') { e.preventDefault(); ouvrirNote(); }
     });
     document.addEventListener('visibilitychange', () => {
       if (RP.nav.courant !== 'e-capture') return;
       if (document.hidden) arreter(); else demarrer();
     });
     RP.nav.entrer['e-capture'] = async () => { rendrePieces(); await rafraichir(); demarrer(); };
-    RP.nav.quitter['e-capture'] = () => { RP.dictee.arreter(); arreter(); };
+    RP.nav.quitter['e-capture'] = () => { if (!feuille().hidden) enregistrerNote(); arreter(); };
   }
 
   RP.capture = { init, ouvrir, choisirPiece, rafraichir };

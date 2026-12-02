@@ -173,11 +173,11 @@
       majEntete();
       return;
     }
-    const d = { id: RP.uid(), ...champs, tags: [], fiche: {}, pieceCourante: null, dateCreation: Date.now(), dateModification: Date.now() };
+    const d = { id: RP.uid(), ...champs, tags: [], fiche: {}, lignes: await RP.batiment.modele(), pieceCourante: null, dateCreation: Date.now(), dateModification: Date.now() };
     await RP.db.ecrire('dossiers', d);
     RP.demanderPersistance();
     await afficher();
-    ouvrir(d.id, { capture: true });
+    ouvrir(d.id);
   }
 
   function init() {

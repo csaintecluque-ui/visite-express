@@ -11,16 +11,20 @@
   let dernierFichier = null;
 
   /* ================================================================ Données communes */
-  const PERIODE = (v) => RP.batiment.PERIODES.find((p) => p.v === v)?.l;
-  function valeurFiche(c, f) {
-    if (c.type === 'annee') return [f.annee, PERIODE(f.periode) && (f.annee ? `(${PERIODE(f.periode)})` : PERIODE(f.periode))].filter(Boolean).join(' ') || null;
-    const v = f[c.cle];
-    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
-    if (c.cle === 'niveaux') return 'R+' + v;
-    if (c.cle === 'surface') return `environ ${Number(v).toLocaleString('fr-FR')} m²`;
-    return Array.isArray(v) ? v.join(', ') : String(v);
+  /* Fiche bâtiment regroupée par section, sans le contact (repris à part) ni les notes générales */
+  function sectionsFiche(d) {
+    const f = d.fiche || {};
+    const sections = [];
+    let courante = { titre: null, lignes: [] };
+    for (const l of RP.batiment.lignes(d)) {
+      if (l.type === 'titre') { sections.push(courante); courante = { titre: l.libelle, lignes: [] }; continue; }
+      if (l.id.startsWith('contact') || l.type === 'note') continue;
+      const v = RP.batiment.valeur(l, f);
+      if (v) courante.lignes.push([l.libelle, v]);
+    }
+    sections.push(courante);
+    return sections.filter((s) => s.lignes.length);
   }
-  const CHAMPS_BATIMENT = () => RP.batiment.SCHEMA.filter((c) => c.cle && !c.cle.startsWith('contact') && c.cle !== 'notes');
   function contactTexte(f) {
     return [f.contactNom && (f.contactNom + (f.contactFonction ? ` (${f.contactFonction})` : '')), f.contactTel, f.contactEmail].filter(Boolean).join(' · ');
   }
@@ -45,10 +49,13 @@
     L.push([`Date : ${RP.dateCourte(d.dateCreation)}`, d.adresse && `Adresse : ${d.adresse}`, d.reference && `Réf. : ${d.reference}`].filter(Boolean).join(' · '));
     const contact = contactTexte(f);
     if (contact) L.push(`Contact : ${contact}`);
-    const lignesFiche = CHAMPS_BATIMENT().map((c) => [c.libelle.replace(/ \(.*\)$/, ''), valeurFiche(c, f)]).filter(([, v]) => v);
-    if (lignesFiche.length) {
+    const sections = sectionsFiche(d);
+    if (sections.length) {
       L.push('', 'FICHE BÂTIMENT');
-      for (const [l, v] of lignesFiche) L.push(`- ${l} : ${v}`);
+      for (const s of sections) {
+        if (s.titre && sections.length > 1) L.push(`[${s.titre}]`);
+        for (const [l, v] of s.lignes) L.push(`- ${l.replace(/ \(.*\)$/, '')} : ${v}`);
+      }
     }
     if ((f.notes || '').trim()) L.push('', 'NOTES GÉNÉRALES', f.notes.trim());
     if (photos.length) {
@@ -218,23 +225,31 @@
     champ('VISITE RÉALISÉE PAR', [reg.operateur, reg.fonction].filter(Boolean).join(', '));
 
     const titre = (t) => { saut(16); y += 6; police('bold', 13, COBALT); pdf.text(t, M, y); y += 4; };
-    const lignesFiche = CHAMPS_BATIMENT().map((c) => [c.libelle, valeurFiche(c, f)]).filter(([, v]) => v);
-    if (lignesFiche.length) {
+    const sections = sectionsFiche(d);
+    if (sections.length) {
       titre('Fiche bâtiment');
-      for (const [l, v] of lignesFiche) {
-        police('normal', 10);
-        const lv = pdf.splitTextToSize(txt(v), LP - 2 * M - 72);
-        const ll = pdf.splitTextToSize(txt(l), 66);
-        const h = Math.max(lv.length, ll.length) * 10 * MM * 1.25 + 3.2;
-        saut(h);
-        police('normal', 9, GRIS);
-        pdf.text(ll, M + 1, y + 4.2);
-        police('bold', 10);
-        pdf.text(lv, M + 72, y + 4.2);
-        pdf.setDrawColor(...TRAIT);
-        pdf.setLineWidth(0.2);
-        pdf.line(M, y + h, LP - M, y + h);
-        y += h;
+      for (const s of sections) {
+        if (s.titre && sections.length > 1) {
+          saut(12);
+          police('bold', 8, COBALT);
+          pdf.text(txt(s.titre.toUpperCase()), M + 1, y + 6);
+          y += 8;
+        }
+        for (const [l, v] of s.lignes) {
+          police('normal', 10);
+          const lv = pdf.splitTextToSize(txt(v), LP - 2 * M - 72);
+          const ll = pdf.splitTextToSize(txt(l), 66);
+          const h = Math.max(lv.length, ll.length) * 10 * MM * 1.25 + 3.2;
+          saut(h);
+          police('normal', 9, GRIS);
+          pdf.text(ll, M + 1, y + 4.2);
+          police('bold', 10);
+          pdf.text(lv, M + 72, y + 4.2);
+          pdf.setDrawColor(...TRAIT);
+          pdf.setLineWidth(0.2);
+          pdf.line(M, y + h, LP - M, y + h);
+          y += h;
+        }
       }
       const p = RP.batiment.PERIODES.find((x) => x.v === f.periode);
       if (p) { saut(8); police('italic', 8.5, GRIS); const lg = pdf.splitTextToSize(txt('Repère réglementaire : ' + p.aide), LP - 2 * M); pdf.text(lg, M, y + 5); y += 4 + lg.length * 4; }
@@ -355,7 +370,7 @@
       format: 'photo-report', versionFormat: 2, application: 'Visite express', versionApplication: RP.VERSION,
       dossier: {
         id: d.id, nom: d.nom, reference: d.reference, adresse: d.adresse, gps: d.gps || null, tags: d.tags || [],
-        fiche: d.fiche || {}, docs: d.docs || null, dateCreation: d.dateCreation, dateModification: d.dateModification,
+        fiche: d.fiche || {}, lignes: d.lignes || null, docs: d.docs || null, dateCreation: d.dateCreation, dateModification: d.dateModification,
       },
       photos: [], plans: [], exporteLe: new Date().toISOString(),
     };
@@ -402,6 +417,18 @@
     }
     return sortie;
   }
+  function lignesValides(lignes) {
+    if (!Array.isArray(lignes)) return undefined;
+    const ok = lignes.filter((l) => l && typeof l.id === 'string' && typeof l.libelle === 'string' && RP.batiment.TYPES[l.type])
+      .map((l) => ({
+        id: l.id.slice(0, 40), type: l.type, libelle: l.libelle.slice(0, 80),
+        ...(Array.isArray(l.options) ? { options: l.options.filter((o) => typeof o === 'string').slice(0, 30) } : {}),
+        ...(['min', 'pas', 'depart'].reduce((o, k) => (nombre(l[k]) ? { ...o, [k]: l[k] } : o), {})),
+        ...(typeof l.aide === 'string' ? { aide: l.aide.slice(0, 80) } : {}),
+        ...(l.saisie === 'tel' || l.saisie === 'email' ? { saisie: l.saisie } : {}),
+      }));
+    return ok.length ? ok : undefined;
+  }
   const jpeg = async (entree) => new Blob([await entree.async('arraybuffer')], { type: 'image/jpeg' });
 
   async function restaurer(fichier) {
@@ -428,7 +455,7 @@
       } : undefined;
       dossier = {
         id: RP.uid(), nom, reference: String(src.reference || ''), adresse: String(src.adresse || ''), gps: gpsValide(src.gps),
-        tags, fiche: ficheValide(src.fiche), docs, pieceCourante: null,
+        tags, fiche: ficheValide(src.fiche), lignes: lignesValides(src.lignes), docs, pieceCourante: null,
         dateCreation: nombre(src.dateCreation) ? src.dateCreation : Date.now(), dateModification: Date.now(),
       };
       await RP.db.ecrire('dossiers', dossier);

@@ -8,10 +8,10 @@ Prototype de test pour les visites commerciales avant devis. Le besoin : monter 
 |---|---|---|
 | Capture en enchaînement | La caméra reste ouverte ; chaque déclenchement enregistre une photo ; un bandeau rappelle la dernière photo (numéro, pièce, note). | On ne quitte pas la caméra entre deux photos. |
 | Pièce collante | Barre de pièces au-dessus du viseur ; la pièce choisie s'applique à toutes les photos suivantes (tag de localisation). Le choix « Chambre » propose ensuite « Chambre 2 ». | Une seule action par pièce, pas une par photo. |
-| Note vocale sur la dernière photo | Bouton 🎤 à côté du déclencheur : dictée rattachée à la dernière photo (champ `observation`), arrêt après 6 s de silence. Sans photo : note générale de la visite. Sans réseau ou sans reconnaissance vocale : fenêtre de saisie clavier (micro du clavier). | Noter sans taper, sans ouvrir la photo. |
+| Note sur la dernière photo | Bouton 🎤 à côté du déclencheur : fenêtre de note rattachée à la dernière photo (champ `observation`), curseur placé dans le champ **dans le geste même** pour que le clavier s'ouvre aussi sur iPhone ; on dicte avec le micro du clavier. Sans photo : note générale. La dictée du navigateur (Web Speech) reste en option dans les réglages : sur iPhone, Safari ne renvoie souvent que des résultats provisoires, l'appli les conserve à la fin de l'écoute. | Noter sans taper ni ouvrir la photo, y compris hors ligne. |
 | ⚑ À annoter plus tard | Bascule sur la dernière photo (et dans sa fiche) ; compteur et filtre sur le tableau de bord ; rappel avant le PDF. | Reporter l'annotation détaillée au bureau. |
 | Repères en un toucher | Dans la fiche photo, un toucher pose un cercle rouge numéroté ; un toucher dessus l'enlève ; renumérotation automatique ; « ↶ Dernier repère ». Les repères sont des formes d'annotation : l'éditeur complet peut les déplacer ou les supprimer. | Désigner une zone en une seconde ; la note dit « repère 1 : … ». |
-| Fiche bâtiment | Champs en touches (choix, compteurs +/−), enregistrés au fil de l'eau ; jauge « x / 17 renseignés ». Repère réglementaire affiché selon la date du permis. | Les éléments du chiffrage, sans clavier. |
+| Fiche bâtiment | Champs en touches (choix, compteurs +/−), enregistrés au fil de l'eau ; jauge « x / n renseignés ». Lignes modifiables par visite : ajouter (oui/non, choix unique ou multiples, nombre, texte, titre de section), retirer, renommer, déplacer, modifier les choix ; « En faire mon modèle » pour les visites suivantes. Repère réglementaire selon la date du permis. | Une fiche adaptée au type de site (logement, tertiaire, industriel…), sans clavier. |
 | Clôture | Résumé texte à copier ; mail de demande de documents ; compte rendu PDF ; ZIP. | Sortir de la visite avec tout le nécessaire pour le devis. |
 
 ## 2. Données ajoutées
@@ -21,16 +21,25 @@ Tout reste dans le format d'archive `photo-report` version 2 ; les champs ajout�
 **Dossier**
 
 ```js
+/* Lignes de la fiche de CETTE visite (copiées du modèle à la création) */
+dossier.lignes = [
+  { id: "t-bien", type: "titre", libelle: "Le bien" },
+  { id: "type", type: "choix", libelle: "Type de bien", options: ["Bureaux", "Commerce", …] },
+  { id: "construction", type: "annee", libelle: "Construction (date du permis de construire)" },
+  { id: "surface", type: "nombre", libelle: "Surface approximative (m²)", min: 0, pas: 10, depart: 50 },
+  { id: "l-3f9a1c2b7d", type: "multi", libelle: "Couverture", options: ["Bac acier", "Tuiles", …] },  // ligne ajoutée
+  { id: "notes", type: "note", libelle: "Notes générales" },
+  …
+];  // types : titre | choix | multi | nombre | texte | annee | note  (« Oui / Non » = choix ["Oui", "Non"])
+
+/* Valeurs, rangées par identifiant de ligne */
 dossier.fiche = {
-  type, regime, occupation,            // texte (une valeur parmi des choix)
-  annee,                               // "1972" (année du permis, facultative)
-  periode,                             // "avant1949" | "1949-1997" | "apres1997" | "inconnue"
-  batiments, niveaux, lots, surface,   // nombres (niveaux = R+n)
-  sousSol, combles, chauffage,         // texte
-  energie,                             // tableau de textes
-  contactNom, contactFonction, contactTel, contactEmail,
-  notes                                // notes générales de la visite
+  type: "Bureaux", surface: 4200, "l-3f9a1c2b7d": ["Bac acier"],
+  annee: "1972", periode: "1949-1997",   // ligne « annee » : année + période
+  contactNom, contactFonction, contactTel, contactEmail,   // utilisés par le mail et le compte rendu
+  notes
 };
+/* Modèle de l'utilisateur pour les visites suivantes : reglages « modele-fiche » = { lignes: [...] } */
 dossier.pieceCourante = "<id d'un tag de localisation>" | null;
 dossier.docs = { forces: { "<idDoc>": true|false }, ajouts: [{ id, l }] };  // choix faits dans le mail
 ```

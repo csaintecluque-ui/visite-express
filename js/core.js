@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.0.0';
+  RP.VERSION = '1.0.2';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */
@@ -316,6 +316,7 @@
     async ouvrir() {
       const r = await RP.reglages.lire();
       ['organisme', 'operateur', 'fonction', 'telephone', 'email'].forEach((k) => { RP.$('#r-' + k).value = r[k] || ''; });
+      RP.$('#r-dictee-auto').checked = RP.memo.lire('vx-dictee-auto', '0') === '1';
       logoTemp = r.logo || null;
       afficherLogo();
       RP.$('#r-version').textContent = `Version ${RP.VERSION} · données stockées uniquement sur cet appareil`;
@@ -445,6 +446,8 @@
      où le micro du clavier du téléphone prend le relais. */
   RP.dictee = (() => {
     const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+    /* Sur iPhone / iPad, le mode continu de Safari renvoie rarement des résultats « définitifs » */
+    const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     let reco = null, minuteur = null;
     const MESSAGES = {
       indisponible: 'Dictée non disponible sur ce navigateur : utilisez le micro du clavier.',
@@ -462,20 +465,28 @@
       const r = new Reco();
       reco = r;
       r.lang = 'fr-FR';
-      r.continuous = true;
+      r.continuous = !iOS;
       r.interimResults = true;
+      let provisoire = '';
       const silence = () => { clearTimeout(minuteur); minuteur = setTimeout(() => { try { r.stop(); } catch (e) { /* déjà arrêtée */ } }, 6000); };
       r.onstart = silence;
       r.onresult = (e) => {
         let prov = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          if (e.results[i].isFinal) surFinal?.(e.results[i][0].transcript); else prov += e.results[i][0].transcript;
+          if (e.results[i].isFinal) { surFinal?.(e.results[i][0].transcript); provisoire = ''; } else prov += e.results[i][0].transcript;
         }
+        provisoire = prov;
         surProvisoire?.(prov);
         silence();
       };
       r.onerror = (e) => surErreur?.(e.error);
-      r.onend = () => { clearTimeout(minuteur); if (reco === r) reco = null; surFin?.(); };
+      r.onend = () => {
+        clearTimeout(minuteur);
+        /* Texte reconnu mais jamais marqué « définitif » : on le garde quand même */
+        if (provisoire.trim()) { surFinal?.(provisoire); provisoire = ''; }
+        if (reco === r) reco = null;
+        surFin?.();
+      };
       try { r.start(); } catch (e) { reco = null; surErreur?.('indisponible'); return false; }
       return true;
     }
@@ -488,7 +499,17 @@
       if (!v.trim() || /[.!?:]\s*$/.test(v)) phrase = phrase[0].toUpperCase() + phrase.slice(1);
       return v.trim() ? v.replace(/\s*$/, ' ') + phrase : phrase;
     }
-    return { demarrer, arreter, ajouter, message: (code) => MESSAGES[code] || 'Dictée interrompue.', get active() { return Boolean(reco); } };
+    return {
+      demarrer, arreter, ajouter, message: (code) => MESSAGES[code] || 'Dictée interrompue.',
+      get active() { return Boolean(reco); },
+      /* Dictée du navigateur seulement si l'utilisateur l'a choisie dans les réglages */
+      get auto() { return Boolean(Reco) && RP.memo.lire('vx-dictee-auto', '0') === '1'; },
+      /* Sinon : on met le curseur dans le champ, le clavier s'ouvre avec son micro */
+      clavier(champ) {
+        champ.focus();
+        try { champ.setSelectionRange(champ.value.length, champ.value.length); } catch (e) { /* champ non texte */ }
+      },
+    };
   })();
 
   /* Saisie de note au clavier (repli quand la dictée n'est pas possible) */
@@ -564,6 +585,7 @@
       const r = { cle: 'rapport', logo: logoTemp };
       ['organisme', 'operateur', 'fonction', 'telephone', 'email'].forEach((k) => { r[k] = RP.$('#r-' + k).value.trim(); });
       await RP.db.ecrire('reglages', r);
+      RP.memo.ecrire('vx-dictee-auto', RP.$('#r-dictee-auto').checked ? '1' : '0');
       RP.$('#d-reglages').close();
       RP.visites.majSousTitre();
       RP.toast('Réglages enregistrés');

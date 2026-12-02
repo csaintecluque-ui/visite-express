@@ -159,10 +159,15 @@
   function dicter() {
     if (RP.dictee.active) { RP.dictee.arreter(); return; }
     const champ = $('#photo-observation');
+    if (!RP.dictee.auto) {
+      RP.etat_('#etat-micro', 'Touchez 🎤 sur le clavier et parlez.');
+      RP.dictee.clavier(champ);
+      return;
+    }
     let base = champ.value;
     const ok = RP.dictee.demarrer({
       surFinal: (t) => { base = RP.dictee.ajouter(base, t); champ.value = base; enregistrerObservation(); },
-      surProvisoire: (t) => { RP.etat_('#etat-micro', t ? '… ' + t : 'À l\'écoute… touchez 🎤 pour arrêter.'); },
+      surProvisoire: (t) => { champ.value = t ? RP.dictee.ajouter(base, t) : base; RP.etat_('#etat-micro', 'À l\'écoute… touchez 🎤 pour arrêter.'); },
       surErreur: (code) => { if (code !== 'no-speech') { RP.etat_('#etat-micro', RP.dictee.message(code)); champ.focus(); } },
       surFin: () => {
         $('#btn-micro').classList.remove('micro--actif');
@@ -209,7 +214,7 @@
       clearTimeout(minuteurObs);
       minuteurObs = setTimeout(enregistrerObservation, 600);
     });
-    $('#photo-observation').addEventListener('blur', enregistrerObservation);
+    $('#photo-observation').addEventListener('blur', () => { enregistrerObservation(); if ($('#etat-micro').textContent.startsWith('Touchez')) RP.etat_('#etat-micro', ''); });
     $('#btn-micro').addEventListener('click', dicter);
     document.addEventListener('keydown', (e) => {
       if (RP.nav.courant !== 'e-photo' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || RP.$('dialog[open]')) return;
