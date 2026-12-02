@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1240e0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Visite">
+  <title>Visite express</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css?v=1.0.0">
+  <link rel="stylesheet" href="css/visite.css?v=1.0.0">
+  <script>
+    try {
+      const t = localStorage.getItem('vx-theme');
+      if (t === 'clair') document.documentElement.dataset.theme = 'light';
+      if (t === 'sombre') document.documentElement.dataset.theme = 'dark';
+    } catch (e) {}
+  </script>
+</head>
+<body>
+
+<!-- ============================ ACCUEIL ============================ -->
+<section id="e-accueil" class="ecran ecran--visible">
+  <header class="barre">
+    <svg class="barre__logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-app"/></svg>
+    <div class="barre__titres">
+      <h1 class="barre__titre">Visite express</h1>
+      <p id="accueil-sous-titre" class="barre__sous">Visites avant devis</p>
+    </div>
+    <span id="pastille-reseau" class="pastille-reseau" hidden>Hors ligne</span>
+    <button id="btn-theme" class="icone-btn" type="button" aria-label="Changer de thème" title="Thème clair / sombre"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+    <button id="btn-reglages" class="icone-btn" type="button" aria-label="Réglages" title="Réglages">⚙</button>
+  </header>
+  <main class="contenu">
+    <input id="recherche-dossiers" class="champ-recherche" type="search" placeholder="Rechercher une visite…" autocomplete="off" hidden>
+    <ul id="liste-dossiers" class="liste-dossiers"></ul>
+    <div id="vide-dossiers" class="vide" hidden>
+      <svg class="vide__dessin" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-app"/></svg>
+      <h2>Aucune visite pour l'instant</h2>
+      <p>Une visite = des photos classées par pièce, des notes dictées, la fiche du bâtiment, puis le résumé, le mail de demande de documents et le compte rendu PDF.</p>
+    </div>
+    <div class="pied-accueil">
+      <button id="btn-restaurer" class="btn btn--discret" type="button">♻️ Restaurer une sauvegarde ZIP</button>
+      <input id="in-restaurer" type="file" accept=".zip,application/zip" hidden>
+      <p id="etat-restauration" class="etat" aria-live="polite" hidden></p>
+      <p id="etat-stockage" class="etat etat--petit" aria-live="polite"></p>
+    </div>
+  </main>
+  <button id="btn-nouvelle-visite" class="fab" type="button"><span aria-hidden="true">＋</span> Nouvelle visite</button>
+</section>
+
+<!-- ============================ VISITE (tableau de bord) ============================ -->
+<section id="e-visite" class="ecran">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Retour">←</button>
+    <div class="barre__titres">
+      <h1 id="visite-titre" class="barre__titre">Visite</h1>
+      <p id="visite-sous-titre" class="barre__sous"></p>
+    </div>
+    <button id="btn-modifier-visite" class="icone-btn" type="button" aria-label="Modifier la visite" title="Modifier">✎</button>
+  </header>
+  <main class="contenu">
+    <button id="btn-capture" class="btn btn--principal btn--geant btn--plein" type="button">📷 Photos &amp; notes</button>
+    <div class="tuiles">
+      <button id="btn-fiche" class="tuile" type="button">
+        <span class="tuile__icone" aria-hidden="true">🏢</span>
+        <span class="tuile__titre">Fiche bâtiment</span>
+        <span id="fiche-progression" class="tuile__sous">0 / 0</span>
+        <span class="jauge"><span id="fiche-jauge"></span></span>
+      </button>
+      <button id="btn-cloture" class="tuile" type="button">
+        <span class="tuile__icone" aria-hidden="true">✅</span>
+        <span class="tuile__titre">Clôturer</span>
+        <span class="tuile__sous">Résumé · mail · PDF</span>
+      </button>
+    </div>
+    <div class="ligne-infos">
+      <button id="btn-filtre-annoter" class="puce" type="button" aria-pressed="false" hidden>⚑ <span id="nb-annoter">0</span> à annoter</button>
+      <button id="btn-importer-photos" class="lien" type="button">🖼️ Importer depuis la galerie</button>
+    </div>
+    <p id="etat-ajout" class="etat" aria-live="polite" hidden></p>
+    <div id="groupes-photos"></div>
+    <div id="vide-photos" class="vide" hidden>
+      <div class="vide__icone" aria-hidden="true">📷</div>
+      <h2>Pas encore de photo</h2>
+      <p>Touchez « Photos &amp; notes », choisissez la pièce une fois, puis enchaînez les photos.</p>
+    </div>
+    <input id="in-galerie" type="file" accept="image/*" multiple hidden>
+  </main>
+</section>
+
+<!-- ============================ CAPTURE ============================ -->
+<section id="e-capture" class="ecran ecran--plein ecran--noir">
+  <header class="barre barre--capture">
+    <button class="icone-btn" data-retour type="button" aria-label="Terminer la prise de vue">←</button>
+    <div class="barre__titres"><h1 id="capture-titre" class="barre__titre">Visite</h1></div>
+    <button id="btn-camera-natif" class="capture__natif" type="button" title="Appareil photo du téléphone (pleine résolution)">Natif</button>
+    <button id="btn-basculer-camera" class="icone-btn" type="button" aria-label="Changer de caméra" hidden>🔄</button>
+  </header>
+  <nav id="capture-pieces" class="pieces" aria-label="Pièce en cours"></nav>
+  <main class="camera">
+    <video id="camera-video" autoplay playsinline muted></video>
+    <div id="camera-flash" class="camera__flash"></div>
+    <div id="camera-erreur" class="camera__erreur" hidden>
+      <p id="camera-erreur-texte"></p>
+      <button id="btn-camera-natif-2" class="btn btn--principal" type="button">Utiliser l'appareil photo du téléphone</button>
+    </div>
+    <div id="dictee-voile" class="dictee" hidden>
+      <p id="dictee-cible" class="dictee__cible"></p>
+      <p id="dictee-texte" class="dictee__texte"></p>
+      <button id="btn-dictee-stop" class="btn btn--principal" type="button">✓ Terminer la note</button>
+    </div>
+  </main>
+  <div id="capture-derniere" class="derniere" hidden>
+    <span id="derniere-libelle" class="derniere__libelle"></span>
+    <button id="btn-derniere-reperes" class="derniere__btn" type="button">◎ Repères</button>
+    <button id="btn-derniere-drapeau" class="derniere__btn" type="button" aria-pressed="false">⚑ Plus tard</button>
+  </div>
+  <div class="camera__bas">
+    <button id="btn-derniere-vignette" class="camera__compteur" type="button" aria-label="Ouvrir la dernière photo">
+      <img id="camera-derniere" alt="" hidden><span id="camera-nb">0</span>
+    </button>
+    <button id="btn-declencher" class="declencheur" type="button" aria-label="Prendre la photo"><span></span></button>
+    <button id="btn-note" class="micro-geant" type="button" aria-label="Dicter une note sur la dernière photo">🎤<small>Note</small></button>
+  </div>
+  <input id="in-camera" type="file" accept="image/*" capture="environment" hidden>
+</section>
+
+<!-- ============================ PHOTO (fiche rapide) ============================ -->
+<section id="e-photo" class="ecran">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Retour">←</button>
+    <div class="barre__titres">
+      <h1 id="photo-titre" class="barre__titre">Photo</h1>
+      <p id="photo-sous-titre" class="barre__sous"></p>
+    </div>
+    <button id="btn-supprimer-photo" class="icone-btn" type="button" aria-label="Supprimer la photo" title="Supprimer">🗑</button>
+  </header>
+  <main class="fiche">
+    <div class="fiche__visuel fiche__visuel--reperes">
+      <canvas id="photo-canvas" aria-label="Photo : touchez pour poser un repère numéroté"></canvas>
+      <button id="btn-photo-prec" class="fiche__nav fiche__nav--prec" type="button" aria-label="Photo précédente">‹</button>
+      <button id="btn-photo-suiv" class="fiche__nav fiche__nav--suiv" type="button" aria-label="Photo suivante">›</button>
+    </div>
+    <div class="fiche__panneau">
+      <p class="aide-reperes">Touchez la photo pour poser un repère numéroté ; touchez un repère pour l'enlever.</p>
+      <div class="actions actions--deux">
+        <button id="btn-repere-annuler" class="btn" type="button" disabled>↶ Dernier repère</button>
+        <button id="btn-editeur" class="btn" type="button">✏️ Éditeur complet</button>
+      </div>
+      <section class="bloc">
+        <div class="bloc__entete">
+          <h2>Note</h2>
+          <button id="btn-micro" class="micro" type="button" aria-label="Dicter la note" title="Dicter">🎤</button>
+        </div>
+        <textarea id="photo-observation" rows="3" placeholder="Dictez ou tapez une note…"></textarea>
+        <p id="etat-micro" class="etat etat--petit" aria-live="polite" hidden></p>
+      </section>
+      <label class="bascule">
+        <input id="photo-drapeau" type="checkbox">
+        <span>⚑ À annoter plus tard</span>
+      </label>
+      <section class="bloc">
+        <div class="bloc__entete"><h2>Pièce</h2></div>
+        <div id="photo-pieces" class="puces"></div>
+      </section>
+      <section class="bloc">
+        <div class="bloc__entete"><h2>Remarques</h2></div>
+        <div id="photo-remarques" class="puces"></div>
+      </section>
+    </div>
+  </main>
+</section>
+
+<!-- ============================ ANNOTATION (éditeur complet) ============================ -->
+<section id="e-annot" class="ecran ecran--plein">
+  <header class="barre barre--outil">
+    <button id="btn-annot-fermer" class="icone-btn" type="button" aria-label="Fermer">✕</button>
+    <div class="groupe">
+      <button id="btn-annul" class="icone-btn" type="button" aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>↶</button>
+      <button id="btn-retab" class="icone-btn" type="button" aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>↷</button>
+    </div>
+    <button id="btn-annot-ok" class="btn btn--principal" type="button">✓ Enregistrer</button>
+  </header>
+  <main id="annot-scene" class="scene">
+    <canvas id="annot-canvas"></canvas>
+    <canvas id="annot-loupe" class="loupe" width="128" height="128" hidden></canvas>
+    <div class="zoom">
+      <button id="btn-annot-zplus" type="button" aria-label="Zoomer">+</button>
+      <button id="btn-annot-zmoins" type="button" aria-label="Dézoomer">−</button>
+      <button id="btn-annot-zfit" type="button" aria-label="Ajuster à l'écran">⤢</button>
+    </div>
+  </main>
+  <div class="outils">
+    <div class="outils__ligne" role="toolbar" aria-label="Outils">
+      <button class="outil outil--actif" data-outil="selection" type="button" title="Sélectionner, déplacer (glisser le vide pour se déplacer)" aria-label="Sélectionner">✋</button>
+      <button class="outil" data-outil="trace" type="button" title="Dessin libre" aria-label="Dessin libre">✏️</button>
+      <button class="outil" data-outil="fleche" type="button" title="Flèche" aria-label="Flèche">↗</button>
+      <button class="outil" data-outil="rectangle" type="button" title="Rectangle" aria-label="Rectangle">▭</button>
+      <button class="outil" data-outil="ellipse" type="button" title="Cercle / ellipse" aria-label="Ellipse">◯</button>
+      <button class="outil" data-outil="texte" type="button" title="Texte" aria-label="Texte">T</button>
+      <button id="btn-annot-suppr" class="outil outil--danger" type="button" title="Supprimer la sélection" aria-label="Supprimer la sélection" disabled>🗑</button>
+    </div>
+    <div class="outils__ligne outils__ligne--reglages">
+      <div class="couleurs" id="annot-couleurs">
+        <button data-couleur="#E53935" style="--c:#E53935" class="couleur couleur--active" type="button" aria-label="Rouge"></button>
+        <button data-couleur="#FB8C00" style="--c:#FB8C00" class="couleur" type="button" aria-label="Orange"></button>
+        <button data-couleur="#FDD835" style="--c:#FDD835" class="couleur" type="button" aria-label="Jaune"></button>
+        <button data-couleur="#43A047" style="--c:#43A047" class="couleur" type="button" aria-label="Vert"></button>
+        <button data-couleur="#1E88E5" style="--c:#1E88E5" class="couleur" type="button" aria-label="Bleu"></button>
+        <button data-couleur="#000000" style="--c:#000000" class="couleur" type="button" aria-label="Noir"></button>
+        <button data-couleur="#FFFFFF" style="--c:#FFFFFF" class="couleur" type="button" aria-label="Blanc"></button>
+      </div>
+      <div class="epaisseurs" id="annot-epaisseurs">
+        <button data-ep="3" style="--e:3px" class="ep" type="button" aria-label="Très fin"><span></span></button>
+        <button data-ep="6" style="--e:6px" class="ep ep--active" type="button" aria-label="Fin"><span></span></button>
+        <button data-ep="12" style="--e:10px" class="ep" type="button" aria-label="Moyen"><span></span></button>
+        <button data-ep="20" style="--e:14px" class="ep" type="button" aria-label="Épais"><span></span></button>
+        <button data-ep="30" style="--e:19px" class="ep" type="button" aria-label="Très épais"><span></span></button>
+      </div>
+      <button id="btn-annot-style" class="reglage" type="button">─ Plein</button>
+      <button id="btn-annot-pointe" class="reglage" type="button" hidden>▶ Pointe pleine</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ FICHE BÂTIMENT ============================ -->
+<section id="e-batiment" class="ecran">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Retour">←</button>
+    <div class="barre__titres">
+      <h1 class="barre__titre">Fiche bâtiment</h1>
+      <p id="batiment-sous-titre" class="barre__sous"></p>
+    </div>
+  </header>
+  <main class="contenu contenu--fiche">
+    <form id="form-batiment" class="formulaire" autocomplete="off"></form>
+  </main>
+  <div class="barre-bas barre-bas--fixe">
+    <button class="btn btn--principal btn--plein" data-retour type="button">✓ Terminé</button>
+  </div>
+</section>
+
+<!-- ============================ CLÔTURE ============================ -->
+<section id="e-cloture" class="ecran">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Retour">←</button>
+    <div class="barre__titres">
+      <h1 class="barre__titre">Clôturer la visite</h1>
+      <p id="cloture-sous-titre" class="barre__sous"></p>
+    </div>
+  </header>
+  <main class="contenu">
+    <div class="segment" role="tablist">
+      <button class="segment__btn segment__btn--actif" data-onglet="resume" type="button" role="tab">📋 Résumé</button>
+      <button class="segment__btn" data-onglet="mail" type="button" role="tab">✉️ Mail</button>
+      <button class="segment__btn" data-onglet="pdf" type="button" role="tab">📄 PDF</button>
+    </div>
+
+    <div id="onglet-resume" class="onglet">
+      <p class="etat etat--petit">Texte structuré à coller dans le devis, Registre ou BlueGen.</p>
+      <textarea id="resume-texte" class="texte-sortie" rows="16" readonly></textarea>
+      <div class="actions actions--deux">
+        <button id="btn-copier-resume" class="btn btn--principal btn--grand" type="button">📋 Copier</button>
+        <button id="btn-partager-resume" class="btn btn--grand" type="button">↗ Partager</button>
+      </div>
+    </div>
+
+    <div id="onglet-mail" class="onglet" hidden>
+      <label class="champ"><span>Destinataire</span>
+        <input id="mail-a" type="email" inputmode="email" placeholder="adresse@client.fr" autocomplete="off"></label>
+      <p class="bloc__sous">Documents à demander <span class="discret">(pré-cochés d'après la fiche)</span></p>
+      <div id="mail-docs" class="liste-docs"></div>
+      <form id="form-doc" class="ligne-ajout">
+        <input id="f-doc" type="text" placeholder="Autre document…" autocomplete="off" enterkeyhint="done">
+        <button class="btn" type="submit">Ajouter</button>
+      </form>
+      <label class="champ"><span>Objet</span><input id="mail-objet" type="text" autocomplete="off"></label>
+      <label class="champ"><span>Message</span><textarea id="mail-corps" class="texte-sortie" rows="14"></textarea></label>
+      <div class="actions actions--deux">
+        <button id="btn-copier-mail" class="btn btn--principal btn--grand" type="button">📋 Copier le mail</button>
+        <a id="lien-mailto" class="btn btn--grand" href="#">✉️ Messagerie</a>
+      </div>
+      <p class="etat etat--petit">« Copier » met le message dans le presse-papiers (à coller dans Outlook) ; « Messagerie » ouvre un brouillon avec l'objet et le texte.</p>
+    </div>
+
+    <div id="onglet-pdf" class="onglet" hidden>
+      <p class="fenetre__texte">Compte rendu de visite : fiche bâtiment, notes générales, puis les photos dans l'ordre (annotées si elles l'ont été), avec pièce, remarques et note.</p>
+      <p id="pdf-alerte" class="alerte" hidden></p>
+      <label class="case"><input id="pdf-photos" type="checkbox" checked><span>Inclure les photos</span></label>
+      <p id="etat-export" class="etat" aria-live="polite" hidden></p>
+      <div class="pile">
+        <button id="btn-export-pdf" class="btn btn--principal btn--grand btn--plein" type="button">📄 Générer le compte rendu PDF</button>
+        <button id="btn-partager" class="btn btn--plein" type="button" hidden>↗ Partager le dernier fichier</button>
+        <button id="btn-export-zip" class="btn btn--plein" type="button">🗜️ Sauvegarde ZIP de la visite</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ============================ FENÊTRES ============================ -->
+<dialog id="d-dossier" class="fenetre">
+  <form id="form-dossier" class="fenetre__corps">
+    <h2 id="d-dossier-titre">Nouvelle visite</h2>
+    <label class="champ"><span>Client / site *</span>
+      <input id="f-nom" type="text" required placeholder="Ex. : Résidence Les Tilleuls" autocomplete="off"></label>
+    <label class="champ"><span>Adresse</span>
+      <input id="f-adresse" type="text" placeholder="Ex. : 12 rue de la Paix, Versailles" autocomplete="off"></label>
+    <button id="btn-localiser" class="btn btn--plein" type="button">📍 Me localiser (GPS)</button>
+    <p id="etat-localiser" class="etat etat--petit" hidden></p>
+    <label class="champ"><span>Référence (opportunité, devis…)</span>
+      <input id="f-ref" type="text" placeholder="Facultatif" autocomplete="off"></label>
+    <div class="fenetre__actions">
+      <button type="button" class="btn" data-fermer>Annuler</button>
+      <button id="btn-valider-dossier" type="submit" class="btn btn--principal">Commencer la visite</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-piece" class="fenetre fenetre--large">
+  <div class="fenetre__corps">
+    <h2>Choisir la pièce</h2>
+    <form id="form-piece" class="ligne-ajout">
+      <input id="f-piece" type="text" placeholder="Ex. : Logement 12 – Cuisine" autocomplete="off" enterkeyhint="done">
+      <button class="btn btn--principal" type="submit">OK</button>
+    </form>
+    <div id="pieces-suggestions" class="puces puces--grille"></div>
+    <div class="fenetre__actions"><button type="button" class="btn" data-fermer>Fermer</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-note" class="fenetre">
+  <form method="dialog" class="fenetre__corps">
+    <h2 id="dn-titre">Note</h2>
+    <p id="dn-aide" class="etat etat--petit"></p>
+    <textarea id="dn-texte" rows="5" placeholder="Tapez ou utilisez le micro du clavier…"></textarea>
+    <div class="fenetre__actions">
+      <button value="annuler" class="btn">Annuler</button>
+      <button value="ok" class="btn btn--principal">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-confirmer" class="fenetre">
+  <form method="dialog" class="fenetre__corps">
+    <h2 id="dc-titre"></h2>
+    <p id="dc-texte" class="fenetre__texte"></p>
+    <div class="fenetre__actions">
+      <button value="annuler" class="btn">Annuler</button>
+      <button id="dc-ok" value="ok" class="btn btn--danger">Supprimer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-saisir" class="fenetre">
+  <form method="dialog" class="fenetre__corps">
+    <h2 id="ds-titre"></h2>
+    <label class="champ"><span id="ds-libelle"></span>
+      <input id="ds-valeur" type="text" autocomplete="off"></label>
+    <div class="fenetre__actions">
+      <button value="annuler" class="btn" formnovalidate>Annuler</button>
+      <button id="ds-ok" value="ok" class="btn btn--principal">Valider</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-reglages" class="fenetre fenetre--large">
+  <form id="form-reglages" class="fenetre__corps">
+    <h2>Réglages</h2>
+    <p class="bloc__sous">Thème</p>
+    <div class="segment" role="radiogroup" aria-label="Thème">
+      <button class="segment__btn" data-theme-choix="auto" type="button">Automatique</button>
+      <button class="segment__btn" data-theme-choix="clair" type="button">Clair</button>
+      <button class="segment__btn" data-theme-choix="sombre" type="button">Sombre</button>
+    </div>
+    <p class="bloc__sous">Signature des mails et en-tête du compte rendu</p>
+    <label class="champ"><span>Nom</span><input id="r-operateur" type="text" autocomplete="name"></label>
+    <label class="champ"><span>Fonction</span><input id="r-fonction" type="text" placeholder="Ex. : Responsable commercial" autocomplete="organization-title"></label>
+    <label class="champ"><span>Organisme / service</span><input id="r-organisme" type="text" autocomplete="organization"></label>
+    <div class="gps__champs">
+      <label class="champ"><span>Téléphone</span><input id="r-telephone" type="text" inputmode="tel" autocomplete="tel"></label>
+      <label class="champ"><span>E-mail</span><input id="r-email" type="text" inputmode="email" autocomplete="email"></label>
+    </div>
+    <div class="logo-rapport">
+      <div id="r-logo-apercu" class="logo-rapport__apercu">Aucun logo</div>
+      <div class="pile">
+        <button id="btn-r-logo" class="btn" type="button">Logo du PDF…</button>
+        <button id="btn-r-logo-retirer" class="btn btn--discret" type="button" hidden>Retirer le logo</button>
+      </div>
+      <input id="in-r-logo" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+    </div>
+    <p id="r-version" class="etat etat--petit"></p>
+    <div class="fenetre__actions">
+      <button type="button" class="btn" data-fermer>Annuler</button>
+      <button type="submit" class="btn btn--principal">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo-app" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="15" fill="#1240e0"/>
+    <path d="M14 24v-6a4 4 0 0 1 4-4h6M40 14h6a4 4 0 0 1 4 4v6M50 40v6a4 4 0 0 1-4 4h-6M24 50h-6a4 4 0 0 1-4-4v-6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M35 18 24 35h8l-3 11 11-17h-8z" fill="#b8f5d0"/>
+  </symbol>
+</svg>
+
+<script src="lib/jszip.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="js/core.js?v=1.0.0"></script>
+<script src="js/visites.js?v=1.0.0"></script>
+<script src="js/capture.js?v=1.0.0"></script>
+<script src="js/photo.js?v=1.0.0"></script>
+<script src="js/annotation.js?v=1.0.0"></script>
+<script src="js/batiment.js?v=1.0.0"></script>
+<script src="js/cloture.js?v=1.0.0"></script>
+<script>RP.demarrer();</script>
+</body>
+</html>

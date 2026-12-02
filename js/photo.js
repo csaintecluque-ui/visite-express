@@ -1,0 +1,224 @@
+/* ======================================================================
+   photo.js — fiche rapide d'une photo.
+   Un toucher sur la photo pose un repère numéroté (1, 2, 3…) ; un toucher
+   sur un repère l'enlève. Les repères sont des formes « repere » de la
+   liste d'annotations : l'éditeur complet peut ensuite les déplacer.
+   ====================================================================== */
+'use strict';
+(() => {
+  const { $, el } = RP;
+  const canvas = $('#photo-canvas');
+  const ctx = canvas.getContext('2d');
+  let photo = null, image = null, voisins = {}, numero = 0, minuteurObs = null;
+  let file = Promise.resolve();   // enregistrements successifs, dans l'ordre
+
+  async function ouvrir(id) {
+    if (await charger(id)) RP.nav.aller('e-photo');
+  }
+
+  async function charger(id) {
+    await terminer();
+    const d = RP.etat.dossier;
+    const photos = await RP.photosDuDossier(d.id);
+    const i = photos.findIndex((p) => p.id === id);
+    if (i < 0) return false;
+    photo = photos[i];
+    photo.annotations ||= [];
+    photo.tags ||= [];
+    numero = i + 1;
+    if (image?.close) image.close();
+    image = await RP.decoder(photo.image);
+    const { l, h } = RP.dimensions(image);
+    canvas.width = l;
+    canvas.height = h;
+    dessiner();
+    $('#photo-titre').textContent = `Photo n°${numero}`;
+    voisins = { prec: photos[i - 1]?.id, suiv: photos[i + 1]?.id };
+    $('#btn-photo-prec').hidden = !voisins.prec;
+    $('#btn-photo-suiv').hidden = !voisins.suiv;
+    $('#photo-observation').value = photo.observation || '';
+    $('#photo-drapeau').checked = Boolean(photo.aAnnoter);
+    RP.etat_('#etat-micro', '');
+    majSousTitre(photos.length);
+    rendrePieces();
+    rendreRemarques();
+    majBoutons();
+    return true;
+  }
+  function majSousTitre(nb) {
+    const piece = RP.pieceDe(RP.etat.dossier, photo);
+    $('#photo-sous-titre').textContent = `${numero}${nb ? ' sur ' + nb : ''} · ${piece ? piece.libelle : 'sans pièce'}`;
+  }
+
+  function dessiner() {
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const f of photo.annotations) RP.annotation.dessinerForme(ctx, f);
+  }
+  function majBoutons() {
+    $('#btn-repere-annuler').disabled = !RP.reperesDe(photo).length;
+  }
+
+  /* ---- Enregistrement des annotations (+ aperçu et vignette à jour) ---- */
+  function enregistrer() {
+    const p = photo;
+    file = file.then(async () => {
+      if (p.annotations.length) {
+        p.apercu = await RP.versBlob(canvas, 'image/jpeg', 0.88);
+        p.vignette = await RP.versJpeg(canvas, 360, 0.72);
+      } else {
+        p.apercu = null;
+        p.vignette = await RP.versJpeg(image, 360, 0.72);
+      }
+      await RP.db.ecrire('photos', p);
+      if (RP.nav.courant === 'e-visite') RP.visites.afficherVisite();
+      if (RP.nav.courant === 'e-capture') RP.capture.rafraichir();
+    }).catch(() => RP.toast('Enregistrement impossible.'));
+    return file;
+  }
+  async function enregistrerObservation() {
+    clearTimeout(minuteurObs);
+    if (!photo) return;
+    const v = $('#photo-observation').value;
+    if (v === (photo.observation || '')) return;
+    photo.observation = v;
+    await RP.db.ecrire('photos', photo);
+    RP.majDossier(RP.etat.dossier);
+  }
+  async function terminer() {
+    await enregistrerObservation();
+    await file;
+  }
+
+  /* ---- Repères en un toucher ---- */
+  function renumeroter() { RP.reperesDe(photo).forEach((f, i) => { f.n = i + 1; }); }
+  function surToucher(e) {
+    const r = canvas.getBoundingClientRect();
+    const p = { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+    const reperes = RP.reperesDe(photo);
+    const touche = [...reperes].reverse().find((f) => Math.hypot(p.x - f.x, p.y - f.y) < f.taille * 0.8);
+    if (touche) {
+      photo.annotations.splice(photo.annotations.indexOf(touche), 1);
+    } else {
+      photo.annotations.push({
+        id: RP.uid(), type: 'repere', x: Math.round(p.x), y: Math.round(p.y), n: 0,
+        taille: Math.round(Math.max(canvas.width, canvas.height) * 0.065), couleur: '#E53935',
+      });
+      navigator.vibrate?.(15);
+    }
+    renumeroter();
+    dessiner();
+    majBoutons();
+    enregistrer();
+  }
+
+  /* ---- Pièce (une seule) et remarques (plusieurs) ---- */
+  function rendrePieces() {
+    const d = RP.etat.dossier;
+    const actuelle = RP.pieceDe(d, photo);
+    $('#photo-pieces').replaceChildren(
+      ...d.tags.filter((t) => t.type === 'localisation').map((t) => el('button', {
+        class: 'puce', type: 'button', 'aria-pressed': String(actuelle?.id === t.id), onclick: () => changerPiece(actuelle?.id === t.id ? null : t),
+      }, t.libelle)),
+      el('button', { class: 'puce puce--ajout', type: 'button', onclick: async () => { const t = await RP.capture.choisirPiece(); if (t) changerPiece(t); } }, '＋ Pièce'));
+  }
+  async function changerPiece(tag) {
+    const d = RP.etat.dossier;
+    const pieces = new Set(d.tags.filter((t) => t.type === 'localisation').map((t) => t.id));
+    photo.tags = photo.tags.filter((id) => !pieces.has(id));
+    if (tag) photo.tags.push(tag.id);
+    await RP.db.ecrire('photos', photo);
+    rendrePieces();
+    majSousTitre();
+  }
+  async function rendreRemarques() {
+    const d = RP.etat.dossier;
+    const presentes = d.tags.filter((t) => t.type === 'remarque');
+    const sugg = (await RP.tags.suggestions('remarque')).slice(0, 8);
+    $('#photo-remarques').replaceChildren(
+      ...presentes.map((t) => el('button', {
+        class: 'puce puce--remarque', type: 'button', 'aria-pressed': String(photo.tags.includes(t.id)),
+        style: `--c:${RP.couleurRemarque(d, t.id)}`, onclick: () => basculer(t.id),
+      }, el('span', { class: 'puce__point' }), t.libelle)),
+      ...sugg.map((l) => el('button', { class: 'puce puce--ajout', type: 'button', onclick: () => ajouterRemarque(l) }, '＋ ' + l)),
+      el('button', { class: 'puce puce--ajout', type: 'button', onclick: async () => { const l = await RP.saisir('Nouvelle remarque', 'Libellé', '', 'Ex. : Dalle vinyle'); if (l) ajouterRemarque(l); } }, '＋ Autre'));
+  }
+  async function basculer(id) {
+    const i = photo.tags.indexOf(id);
+    if (i >= 0) photo.tags.splice(i, 1); else photo.tags.push(id);
+    await RP.db.ecrire('photos', photo);
+    rendreRemarques();
+  }
+  async function ajouterRemarque(libelle) {
+    const t = await RP.tags.creer(libelle, 'remarque');
+    if (t && !photo.tags.includes(t.id)) photo.tags.push(t.id);
+    await RP.db.ecrire('photos', photo);
+    rendreRemarques();
+  }
+
+  /* ---- Dictée dans la note ---- */
+  function dicter() {
+    if (RP.dictee.active) { RP.dictee.arreter(); return; }
+    const champ = $('#photo-observation');
+    let base = champ.value;
+    const ok = RP.dictee.demarrer({
+      surFinal: (t) => { base = RP.dictee.ajouter(base, t); champ.value = base; enregistrerObservation(); },
+      surProvisoire: (t) => { RP.etat_('#etat-micro', t ? '… ' + t : 'À l\'écoute… touchez 🎤 pour arrêter.'); },
+      surErreur: (code) => { if (code !== 'no-speech') { RP.etat_('#etat-micro', RP.dictee.message(code)); champ.focus(); } },
+      surFin: () => {
+        $('#btn-micro').classList.remove('micro--actif');
+        if (/^(…|À l'écoute)/.test($('#etat-micro').textContent)) RP.etat_('#etat-micro', '');
+      },
+    });
+    if (ok) {
+      $('#btn-micro').classList.add('micro--actif');
+      RP.etat_('#etat-micro', 'À l\'écoute… touchez 🎤 pour arrêter.');
+    }
+  }
+
+  async function supprimer() {
+    const ok = await RP.confirmer('Supprimer cette photo ?', 'La photo, sa note et ses repères seront effacés. Les photos suivantes seront renumérotées.');
+    if (!ok) return;
+    await file;
+    await RP.db.effacer('photos', photo.id);
+    await RP.majDossier(RP.etat.dossier);
+    photo = null;
+    RP.toast('Photo supprimée');
+    RP.nav.retour();
+  }
+
+  function init() {
+    canvas.addEventListener('click', surToucher);
+    $('#btn-repere-annuler').addEventListener('click', () => {
+      const r = RP.reperesDe(photo);
+      if (!r.length) return;
+      photo.annotations.splice(photo.annotations.indexOf(r[r.length - 1]), 1);
+      renumeroter();
+      dessiner();
+      majBoutons();
+      enregistrer();
+    });
+    $('#btn-editeur').addEventListener('click', async () => { await terminer(); RP.annotation.ouvrir(photo); });
+    $('#btn-supprimer-photo').addEventListener('click', supprimer);
+    $('#btn-photo-prec').addEventListener('click', () => { RP.dictee.arreter(); charger(voisins.prec); });
+    $('#btn-photo-suiv').addEventListener('click', () => { RP.dictee.arreter(); charger(voisins.suiv); });
+    $('#photo-drapeau').addEventListener('change', async (e) => {
+      photo.aAnnoter = e.target.checked;
+      await RP.db.ecrire('photos', photo);
+    });
+    $('#photo-observation').addEventListener('input', () => {
+      clearTimeout(minuteurObs);
+      minuteurObs = setTimeout(enregistrerObservation, 600);
+    });
+    $('#photo-observation').addEventListener('blur', enregistrerObservation);
+    $('#btn-micro').addEventListener('click', dicter);
+    document.addEventListener('keydown', (e) => {
+      if (RP.nav.courant !== 'e-photo' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || RP.$('dialog[open]')) return;
+      if (e.key === 'ArrowLeft' && voisins.prec) charger(voisins.prec);
+      if (e.key === 'ArrowRight' && voisins.suiv) charger(voisins.suiv);
+    });
+    RP.nav.entrer['e-photo'] = async () => { if (!photo || !(await charger(photo.id))) RP.nav.retour(); };
+    RP.nav.quitter['e-photo'] = () => { RP.dictee.arreter(); terminer(); };
+  }
+
+  RP.photo = { init, ouvrir };
+})();

@@ -1,0 +1,98 @@
+/* Compléments propres à « Visite express » (capture rapide, fiche bâtiment, clôture) */
+
+.btn--geant { min-height: 72px; font-size: 19px; border-radius: 14px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(18, 64, 224, .28); }
+
+/* ---------- Tableau de bord de la visite ---------- */
+.tuiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+.tuile {
+  display: grid; gap: 2px; justify-items: start; text-align: left; padding: 12px 14px; min-height: 96px;
+  border: 1px solid var(--line); border-radius: var(--rayon); background: var(--surface); box-shadow: var(--ombre);
+}
+.tuile__icone { font-size: 22px; }
+.tuile__titre { font-weight: 800; font-size: 16px; }
+.tuile__sous { font-size: 13px; color: var(--ink-2); }
+.jauge { width: 100%; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
+.jauge span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .3s; }
+.ligne-infos { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 44px; }
+#btn-filtre-annoter { border-color: #e8a400; color: #8a5a00; background: #fff7dd; }
+#btn-filtre-annoter[aria-pressed="true"] { background: #e8a400; color: #1d1300; }
+.groupe-piece { margin-top: 14px; }
+.groupe-piece__titre { font-size: 15px; font-weight: 800; margin: 0 0 6px; }
+.groupe-piece__titre small { font-weight: 600; color: var(--ink-2); font-size: 13px; }
+.groupe-piece .grille { margin-top: 0; }
+.icone-drapeau { background: #e8a400 !important; color: #1d1300 !important; }
+.meta-alerte { color: #b77800; font-weight: 700; }
+
+/* ---------- Capture ---------- */
+.barre--capture { background: #000 !important; }
+.capture__natif { flex: none; min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px solid #ffffff55; background: none; color: #fff; font-weight: 600; font-size: 13px; }
+.pieces {
+  display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: #0b0d14; scrollbar-width: none; flex: none;
+}
+.pieces::-webkit-scrollbar { display: none; }
+.piece {
+  flex: none; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #ffffff40;
+  background: #ffffff14; color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap;
+}
+.piece--active { background: #b8f5d0; border-color: #b8f5d0; color: #053b22; font-weight: 800; }
+.piece--ajout { border-style: dashed; background: none; color: #b8f5d0; }
+.derniere {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; background: #000; color: #fff; flex: none;
+}
+.derniere__libelle { flex: 1; font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.derniere__btn { flex: none; min-height: 38px; padding: 0 12px; border-radius: 99px; border: 1px solid #ffffff55; background: #ffffff14; color: #fff; font-weight: 700; font-size: 13px; }
+#btn-derniere-drapeau[aria-pressed="true"] { background: #e8a400; border-color: #e8a400; color: #1d1300; }
+.camera__bas .camera__compteur { padding: 0; background: none; color: #fff; }
+.micro-geant {
+  justify-self: end; width: 64px; height: 64px; border-radius: 99px; border: 0; background: #ffffff22; color: #fff;
+  font-size: 24px; display: grid; place-items: center; line-height: 1; padding-top: 4px;
+}
+.micro-geant small { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+.micro-geant.micro--actif, .micro.micro--actif { background: var(--danger); color: #fff; animation: pulse 1.2s infinite; }
+.dictee {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 3; padding: 14px; border-radius: 14px;
+  background: rgba(8, 10, 20, .86); color: #fff; display: grid; gap: 10px; backdrop-filter: blur(4px);
+}
+.dictee__cible { margin: 0; font-size: 13px; font-weight: 700; color: #b8f5d0; }
+.dictee__texte { margin: 0; font-size: 18px; line-height: 1.4; max-height: 30vh; overflow: auto; }
+
+/* ---------- Fiche photo ---------- */
+.fiche__visuel--reperes { touch-action: manipulation; }
+.fiche__visuel canvas { display: block; max-width: 100%; max-height: 62dvh; width: auto; height: auto; cursor: crosshair; }
+.aide-reperes { margin: 0; font-size: 13px; color: var(--ink-2); text-align: center; }
+.bascule { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 14px; border-radius: var(--rayon); border: 1px solid var(--line); background: var(--surface); font-weight: 700; }
+.bascule input { width: 24px; height: 24px; accent-color: #e8a400; flex: none; }
+.puces--grille { max-height: 52vh; overflow: auto; margin-top: 10px; }
+
+/* ---------- Fiche bâtiment ---------- */
+.contenu--fiche { padding-bottom: calc(110px + var(--bas)); max-width: 760px; }
+.section-fiche { font-size: 13px; text-transform: none; color: var(--accent); font-weight: 800; margin: 22px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--accent-doux); }
+.section-fiche:first-child { margin-top: 4px; }
+.champ-fiche { display: grid; gap: 8px; padding: 10px 0; }
+.champ-fiche + .champ-fiche { border-top: 1px solid var(--line); }
+.champ-fiche__libelle { font-weight: 700; font-size: 15px; }
+.champ-fiche__aide { margin: 0; font-size: 13px; color: var(--ink-2); padding: 8px 10px; border-radius: 8px; background: var(--surface-2); }
+.compteur { display: flex; align-items: center; gap: 8px; }
+.compteur__btn { width: 52px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 24px; font-weight: 700; flex: none; }
+.compteur__btn:active { background: var(--accent-doux); }
+input.compteur__valeur { width: 110px; text-align: center; font-size: 20px; font-weight: 800; min-height: 48px; }
+.ligne-annee { display: grid; gap: 8px; }
+input.champ-annee { width: 120px; font-size: 20px; font-weight: 800; text-align: center; }
+.barre-bas--fixe { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; }
+.barre-bas--fixe .btn { min-height: 52px; }
+
+/* ---------- Clôture ---------- */
+.onglet { display: grid; gap: 10px; }
+.texte-sortie { font-size: 14px; line-height: 1.5; min-height: 260px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+#mail-corps.texte-sortie { font-family: inherit; font-size: 15px; }
+.liste-docs { display: grid; gap: 2px; }
+.doc { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.doc input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+.doc span { flex: 1; }
+.doc__suppr { border: 0; background: none; color: var(--ink-2); font-size: 16px; padding: 0 4px; }
+a.btn { text-decoration: none; }
+.alerte { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff7dd; color: #6b4600; font-weight: 600; font-size: 14px; border: 1px solid #f0d58a; }
+:root[data-theme="dark"] .alerte, :root[data-theme="dark"] #btn-filtre-annoter { background: #3a2c00; color: #ffd98a; border-color: #6b5200; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .alerte, :root:not([data-theme="light"]) #btn-filtre-annoter { background: #3a2c00; color: #ffd98a; border-color: #6b5200; }
+}
