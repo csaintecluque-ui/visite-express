@@ -7,6 +7,7 @@ Appli web installable (PWA) pour les visites commerciales avant devis : plans pr
 1. **Nouvelle visite** : nom du client ou du site, adresse (bouton GPS). On arrive sur le tableau de bord de la visite.
 2. **Plans** (à préparer avant la visite) : importer une image ou un PDF (une page = un plan), ou capturer une carte IGN (plan ou vue aérienne). **✏️ Annoter** ouvre l'éditeur complet sur le plan. **＋ Photo sur le plan**, puis un toucher : on y situe une photo de la visite, une nouvelle photo ou une image de la galerie. Les photos situées apparaissent en carrés numérotés (les repères des photos restent ronds).
 3. **Photos & notes** : choisir la pièce une fois en haut (« pièce collante »), puis enchaîner les photos.
+   - **Zoom** : boutons 1× 2× 3× en bas du viseur, ou pincement à deux doigts. Le zoom de l'appareil est utilisé quand le navigateur le permet, sinon l'image est recadrée au centre (au-delà de 2×, la photo perd en définition ; pour un très fort zoom, le bouton « Natif » ouvre l'appareil photo du téléphone).
    - 🎤 **Note** : ouvre une note rattachée à la dernière photo (sans photo : note générale de la visite), curseur déjà dans le champ : on touche le micro du clavier du téléphone et on parle, puis « Enregistrer ».
    - **⚑ Plus tard** : marque la dernière photo « à annoter » pour la reprendre au bureau.
    - **🗺️ Situer** (s'il y a des plans) : choisir le plan, toucher l'endroit de la photo, retour à la caméra.

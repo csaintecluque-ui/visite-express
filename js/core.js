@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.1.0';
+  RP.VERSION = '1.1.1';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */

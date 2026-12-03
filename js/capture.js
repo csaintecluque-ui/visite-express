@@ -6,6 +6,7 @@
      (ou à la note générale de la visite s'il n'y en a pas encore).
    • ⚑ marque la dernière photo « à annoter plus tard » ; ◎ ouvre la
      photo pour poser des repères numérotés en un toucher.
+   • Zoom : boutons 1× 2× 3× et pincement sur le viseur.
    ====================================================================== */
 'use strict';
 (() => {
@@ -106,9 +107,102 @@
       if (RP.nav.courant !== 'e-capture') { arreter(); return; }
       video.srcObject = flux;
       await video.play().catch(() => {});
+      initZoom();
       $('#btn-basculer-camera').hidden = cameras.length < 2;
       try { verrouEcran = await navigator.wakeLock?.request('screen'); } catch (e) { /* écran de veille normal */ }
     } catch (e) { arreter(); erreur(e); }
+  }
+
+  /* ================================================================ Zoom
+     Zoom de l'appareil quand le navigateur le propose (Chrome sur Android,
+     Safari récent) ; sinon zoom numérique : aperçu agrandi, puis recadrage
+     au centre à la prise de vue. Le flux étant demandé en 4032 × 3024,
+     une photo à 2× garde encore 2016 px de large (1600 px enregistrés). */
+  const ZOOM_NUMERIQUE_MAX = 4;
+  let zoom = 1, zoomMateriel = null, zoomEnCours = null, zoomApplique = Promise.resolve();
+  const piste = () => flux?.getVideoTracks?.()[0];
+  function initZoom() {
+    zoom = 1;
+    zoomMateriel = null;
+    video.style.transform = '';
+    try {
+      const z = piste()?.getCapabilities?.().zoom;
+      if (z && Number.isFinite(z.max) && z.max > 1) {
+        zoomMateriel = { min: Math.max(1, z.min || 1), max: Math.min(z.max, 8) };
+        zoom = Math.max(zoomMateriel.min, piste().getSettings?.().zoom || 1);
+      }
+    } catch (e) { zoomMateriel = null; }
+    majZoom();
+  }
+  const bornes = () => (zoomMateriel ? [zoomMateriel.min, zoomMateriel.max] : [1, ZOOM_NUMERIQUE_MAX]);
+  function regler(z) {
+    const [min, max] = bornes();
+    zoom = Math.min(max, Math.max(min, z));
+    if (zoomMateriel) {
+      /* Une seule demande à la fois : pendant un pincement, seule la dernière valeur compte */
+      zoomEnCours = zoom;
+      zoomApplique = zoomApplique.then(async () => {
+        if (zoomEnCours == null) return;
+        const v = zoomEnCours;
+        zoomEnCours = null;
+        try { await piste()?.applyConstraints({ advanced: [{ zoom: v }] }); } catch (e) {
+          /* refusé par l'appareil : on passe au zoom numérique */
+          zoomMateriel = null;
+          video.style.transform = `scale(${zoom})`;
+        }
+      });
+    } else video.style.transform = zoom > 1 ? `scale(${zoom})` : '';
+    majZoom();
+  }
+  const texteZoom = (z) => String(Math.round(z * 10) / 10).replace('.', ',') + '×';
+  function majZoom() {
+    const [, max] = bornes();
+    const boutons = RP.$$('#camera-zoom button');
+    /* Le bouton actif est le dernier palier atteint ; il affiche la valeur exacte (2,4×) */
+    let actif = null;
+    boutons.forEach((b) => {
+      const p = Number(b.dataset.z);
+      b.hidden = p > max + 0.01;
+      if (!b.hidden && zoom >= p - 0.05) actif = b;
+    });
+    boutons.forEach((b) => {
+      const on = b === actif;
+      b.classList.toggle('zoom-camera__btn--actif', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.textContent = on ? texteZoom(zoom) : texteZoom(Number(b.dataset.z));
+    });
+  }
+  function brancherZoom() {
+    RP.$$('#camera-zoom button').forEach((b) => b.addEventListener('click', () => regler(Number(b.dataset.z))));
+    const zone = $('#e-capture .camera');
+    const doigts = new Map();
+    let pince = null;
+    const ignorer = (e) => e.target.closest('#note-feuille, #camera-erreur, #camera-zoom');
+    zone.addEventListener('pointerdown', (e) => {
+      if (ignorer(e) || e.pointerType === 'mouse') return;
+      doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (doigts.size === 2) {
+        const [a, c] = [...doigts.values()];
+        pince = { d0: Math.hypot(c.x - a.x, c.y - a.y) || 1, z0: zoom };
+      }
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (!doigts.has(e.pointerId)) return;
+      doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pince && doigts.size === 2) {
+        const [a, c] = [...doigts.values()];
+        regler(pince.z0 * Math.hypot(c.x - a.x, c.y - a.y) / pince.d0);
+      }
+    });
+    const fin = (e) => { doigts.delete(e.pointerId); if (doigts.size < 2) pince = null; };
+    zone.addEventListener('pointerup', fin);
+    zone.addEventListener('pointercancel', fin);
+    /* Ordinateur : molette sur le viseur */
+    zone.addEventListener('wheel', (e) => {
+      if (ignorer(e) || !flux) return;
+      e.preventDefault();
+      regler(zoom * Math.exp(-e.deltaY * 0.002));
+    }, { passive: false });
   }
 
   /* ================================================================ Dernière photo */
@@ -156,8 +250,12 @@
     if (!flux || occupe || !video.videoWidth) return;
     occupe = true;
     try {
-      const c = el('canvas', { width: video.videoWidth, height: video.videoHeight });
-      c.getContext('2d').drawImage(video, 0, 0);
+      const W = video.videoWidth, H = video.videoHeight;
+      /* Zoom numérique : on ne garde que le centre de l'image */
+      const k = zoomMateriel ? 1 : zoom;
+      const sw = Math.round(W / k), sh = Math.round(H / k);
+      const c = el('canvas', { width: sw, height: sh });
+      c.getContext('2d').drawImage(video, Math.round((W - sw) / 2), Math.round((H - sh) / 2), sw, sh, 0, 0, sw, sh);
       const f = $('#camera-flash');
       f.classList.add('camera__flash--on');
       requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('camera__flash--on')));
@@ -248,6 +346,7 @@
   }
 
   function init() {
+    brancherZoom();
     $('#btn-declencher').addEventListener('click', capturer);
     $('#btn-note').addEventListener('click', ouvrirNote);
     $('#btn-note-ok').addEventListener('click', enregistrerNote);

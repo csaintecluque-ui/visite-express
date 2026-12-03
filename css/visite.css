@@ -154,3 +154,15 @@ select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 16px; bord
 #e-plan .barre-bas .btn { padding-left: 12px; padding-right: 12px; }
 .puce--plan { --c: var(--accent); }
 @media (max-width: 400px) { .derniere__btn { padding: 0 9px; font-size: 12px; } .derniere { gap: 6px; } }
+
+/* ---- Zoom de la caméra ---- */
+#e-capture .camera video { touch-action: none; transition: transform .08s linear; transform-origin: 50% 50%; }
+.zoom-camera {
+  position: absolute; left: 50%; bottom: 12px; translate: -50% 0; z-index: 2; display: flex; gap: 6px; padding: 4px;
+  border-radius: 99px; background: #0009;
+}
+.zoom-camera button {
+  min-width: 40px; height: 40px; padding: 0 8px; border: 0; border-radius: 99px; background: #ffffff1f; color: #fff;
+  font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.zoom-camera__btn--actif { background: #fff !important; color: #111 !important; min-width: 52px !important; }

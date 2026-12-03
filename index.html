@@ -10,8 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/app.css?v=1.1.0">
-  <link rel="stylesheet" href="css/visite.css?v=1.1.0">
+  <link rel="stylesheet" href="css/app.css?v=1.1.1">
+  <link rel="stylesheet" href="css/visite.css?v=1.1.1">
   <script>
     try {
       const t = localStorage.getItem('vx-theme');
@@ -109,6 +109,11 @@
   <main class="camera">
     <video id="camera-video" autoplay playsinline muted></video>
     <div id="camera-flash" class="camera__flash"></div>
+    <div id="camera-zoom" class="zoom-camera" role="group" aria-label="Zoom">
+      <button type="button" data-z="1" aria-label="Zoom 1×">1×</button>
+      <button type="button" data-z="2" aria-label="Zoom 2×">2×</button>
+      <button type="button" data-z="3" aria-label="Zoom 3×">3×</button>
+    </div>
     <div id="camera-erreur" class="camera__erreur" hidden>
       <p id="camera-erreur-texte"></p>
       <button id="btn-camera-natif-2" class="btn btn--principal" type="button">Utiliser l'appareil photo du téléphone</button>
@@ -611,15 +616,15 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="js/core.js?v=1.1.0"></script>
-<script src="js/visites.js?v=1.1.0"></script>
-<script src="js/capture.js?v=1.1.0"></script>
-<script src="js/photo.js?v=1.1.0"></script>
-<script src="js/annotation.js?v=1.1.0"></script>
-<script src="js/plans.js?v=1.1.0"></script>
-<script src="js/carte.js?v=1.1.0"></script>
-<script src="js/batiment.js?v=1.1.0"></script>
-<script src="js/cloture.js?v=1.1.0"></script>
+<script src="js/core.js?v=1.1.1"></script>
+<script src="js/visites.js?v=1.1.1"></script>
+<script src="js/capture.js?v=1.1.1"></script>
+<script src="js/photo.js?v=1.1.1"></script>
+<script src="js/annotation.js?v=1.1.1"></script>
+<script src="js/plans.js?v=1.1.1"></script>
+<script src="js/carte.js?v=1.1.1"></script>
+<script src="js/batiment.js?v=1.1.1"></script>
+<script src="js/cloture.js?v=1.1.1"></script>
 <script>RP.demarrer();</script>
 </body>
 </html>
