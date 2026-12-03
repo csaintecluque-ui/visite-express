@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.0.3';
+  RP.VERSION = '1.0.4';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */
@@ -439,6 +439,42 @@
   };
   RP.reperesDe = (p) => (p.annotations || []).filter((f) => f.type === 'repere');
   RP.pieceDe = (dossier, p) => RP.tagsDe(dossier, p, 'localisation')[0] || null;
+
+  /* Redessine la photo annotée (aperçu + vignette) à partir de l'originale et des formes */
+  RP.rendreApercu = async (p) => {
+    const src = await RP.decoder(p.image);
+    try {
+      const { l, h } = RP.dimensions(src);
+      if ((p.annotations || []).length) {
+        const c = RP.el('canvas', { width: l, height: h });
+        const x = c.getContext('2d');
+        x.drawImage(src, 0, 0, l, h);
+        for (const f of p.annotations) RP.annotation.dessinerForme(x, f);
+        p.apercu = await RP.versBlob(c, 'image/jpeg', 0.88);
+        p.vignette = await RP.versJpeg(c, 360, 0.72);
+      } else {
+        p.apercu = null;
+        p.vignette = await RP.versJpeg(src, 360, 0.72);
+      }
+    } finally { if (src.close) src.close(); }
+    await RP.db.ecrire('photos', p);
+  };
+  /* Les repères se suivent sur toute la visite, dans l'ordre des photos (1, 2 sur la photo 1,
+     3 sur la photo 2…). Recale les numéros et redessine les photos dont un numéro a changé.
+     Renvoie le nombre de photos modifiées. */
+  RP.renumeroterReperes = async (dossierId) => {
+    const photos = await RP.photosDuDossier(dossierId);
+    let n = 0, modifiees = 0;
+    for (const p of photos) {
+      let change = false;
+      for (const f of RP.reperesDe(p)) {
+        n++;
+        if (f.n !== n) { f.n = n; change = true; }
+      }
+      if (change) { await RP.rendreApercu(p); modifiees++; }
+    }
+    return modifiees;
+  };
 
   /* ------------------------------------------------- Dictée vocale
      Reconnaissance vocale du navigateur : nécessite le réseau (Chrome,

@@ -273,6 +273,33 @@
         pdf.text(lg, M, y + 4);
         y += lg.length * 10 * MM * 1.3 + 1;
       }
+      y += 3;
+    }
+    /* Tous les repères de la visite, dans l'ordre */
+    const tousReperes = photos.flatMap((p) => RP.reperesDe(p).map((f) => ({ f, p })));
+    if (tousReperes.length) {
+      titre(`Repères de la visite (${tousReperes.length})`);
+      for (const { f, p } of tousReperes) {
+        const piece = RP.pieceDe(d, p);
+        police('normal', 9);
+        const lt = pdf.splitTextToSize(txt(`Photo ${num.get(p.id)} · ${piece ? piece.libelle : 'sans pièce'}`), 44);
+        police('bold', 10);
+        const ln = pdf.splitTextToSize(txt((f.note || '').trim() || '-'), LP - 2 * M - 62);
+        const h = Math.max(lt.length, ln.length) * 10 * MM * 1.25 + 3.4;
+        saut(h);
+        pdf.setFillColor(229, 57, 53);
+        pdf.circle(M + 3.2, y + 3.6, 3, 'F');
+        police('bold', f.n > 99 ? 6.5 : 8, [255, 255, 255]);
+        pdf.text(String(f.n), M + 3.2, y + 3.7, { align: 'center', baseline: 'middle' });
+        police('normal', 9, GRIS);
+        pdf.text(lt, M + 10, y + 4.4);
+        police('bold', 10);
+        pdf.text(ln, M + 60, y + 4.4);
+        pdf.setDrawColor(...TRAIT);
+        pdf.setLineWidth(0.2);
+        pdf.line(M, y + h, LP - M, y + h);
+        y += h;
+      }
     }
 
     /* Photos : deux par page */
@@ -496,6 +523,7 @@
         });
         nb++;
       }
+      await RP.renumeroterReperes(dossier.id);
       etat(`« ${dossier.nom} » restaurée : ${RP.pluriel(nb, 'photo')}.`);
     } catch (e) {
       if (dossier) await RP.db.supprimerDossier(dossier.id).catch(() => {});

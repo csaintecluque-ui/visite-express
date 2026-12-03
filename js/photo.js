@@ -13,6 +13,7 @@
   const ctx = canvas.getContext('2d');
   let photo = null, image = null, voisins = {}, numero = 0, minuteurObs = null;
   let modeRepere = false;
+  let reperesAvant = 0;   // repères posés sur les photos précédentes de la visite
   let notesEnAttente = null, minuteurNotes = null;   // notes de repères pas encore enregistrées
   let file = Promise.resolve();   // enregistrements successifs, dans l'ordre
 
@@ -33,12 +34,15 @@
     photo.annotations ||= [];
     photo.tags ||= [];
     numero = i + 1;
+    reperesAvant = photos.slice(0, i).reduce((s, p) => s + RP.reperesDe(p).length, 0);
     if (image?.close) image.close();
     image = await RP.decoder(photo.image);
     const { l, h } = RP.dimensions(image);
     canvas.width = l;
     canvas.height = h;
+    const corrige = renumeroter();
     dessiner();
+    if (corrige) enregistrer();
     $('#photo-titre').textContent = `Photo n°${numero}`;
     voisins = { prec: photos[i - 1]?.id, suiv: photos[i + 1]?.id };
     $('#btn-photo-prec').hidden = !voisins.prec;
@@ -75,6 +79,8 @@
         p.vignette = await RP.versJpeg(image, 360, 0.72);
       }
       await RP.db.ecrire('photos', p);
+      /* Les repères des photos suivantes se décalent si besoin */
+      await RP.renumeroterReperes(p.dossierId);
       if (RP.nav.courant === 'e-visite') RP.visites.afficherVisite();
       if (RP.nav.courant === 'e-capture') RP.capture.rafraichir();
     }).catch(() => RP.toast('Enregistrement impossible.'));
@@ -102,7 +108,15 @@
   }
 
   /* ---- Repères : « ＋ Repère » puis un toucher sur la photo ---- */
-  function renumeroter() { RP.reperesDe(photo).forEach((f, i) => { f.n = i + 1; }); }
+  /* Numéros des repères de cette photo, à la suite de ceux des photos précédentes */
+  function renumeroter() {
+    let change = false;
+    RP.reperesDe(photo).forEach((f, i) => {
+      const n = reperesAvant + i + 1;
+      if (f.n !== n) { f.n = n; change = true; }
+    });
+    return change;
+  }
   function activerRepere(oui) {
     modeRepere = oui;
     $('.fiche__visuel--reperes').classList.toggle('fiche__visuel--attente', oui);
@@ -242,9 +256,12 @@
     const ok = await RP.confirmer('Supprimer cette photo ?', 'La photo, sa note et ses repères seront effacés. Les photos suivantes seront renumérotées.');
     if (!ok) return;
     await file;
+    const dossierId = photo.dossierId;
+    const avaitReperes = RP.reperesDe(photo).length > 0;
     await RP.db.effacer('photos', photo.id);
     await RP.majDossier(RP.etat.dossier);
     photo = null;
+    if (avaitReperes) await RP.renumeroterReperes(dossierId);
     RP.toast('Photo supprimée');
     RP.nav.retour();
   }

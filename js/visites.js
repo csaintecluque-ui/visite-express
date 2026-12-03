@@ -74,6 +74,7 @@
     await afficherVisite();
     RP.nav.aller('e-visite');
     if (capture) RP.capture.ouvrir();
+    RP.renumeroterReperes(d.id).then((n) => { if (n && RP.nav.courant === 'e-visite') afficherVisite(); }).catch(() => {});
   }
   function majEntete() {
     const d = RP.etat.dossier;
