@@ -1,10 +1,10 @@
 /* Service worker : met l'appli en cache pour qu'elle fonctionne hors ligne.
    Changer VERSION à chaque mise en ligne pour forcer la mise à jour. */
-const VERSION = 'visite-express-v1.0.5';
+const VERSION = 'visite-express-v1.0.6';
 const FICHIERS = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=1.0.5', './css/visite.css?v=1.0.5',
-  './js/core.js?v=1.0.5', './js/visites.js?v=1.0.5', './js/capture.js?v=1.0.5', './js/photo.js?v=1.0.5',
-  './js/annotation.js?v=1.0.5', './js/batiment.js?v=1.0.5', './js/cloture.js?v=1.0.5',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=1.0.6', './css/visite.css?v=1.0.6',
+  './js/core.js?v=1.0.6', './js/visites.js?v=1.0.6', './js/capture.js?v=1.0.6', './js/photo.js?v=1.0.6',
+  './js/annotation.js?v=1.0.6', './js/batiment.js?v=1.0.6', './js/cloture.js?v=1.0.6',
   './lib/jszip.min.js', './lib/jspdf.umd.min.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];

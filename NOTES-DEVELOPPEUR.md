@@ -59,9 +59,9 @@ photo.aAnnoter = true | false;
 // dossier.themeRepere : dernier thème utilisé, repris par le repère suivant
 
 /* Couleurs fixes par thème (mêmes couleurs dans toutes les visites ; les autres thèmes prennent la palette) */
-amiante #D62828 · plomb #1D4ED8 · gaz #EA580C · électricité #CA8A04 · termites #92400E · mérule #A16207
-humidité #0891B2 · infiltration #0E7490 · fissure #7B2CBF · dégradation #DB2777 · matériau suspect #9F1239
-radon #4D7C0F · DPE #15803D
+amiante #D62828 · plomb #1D4ED8 · travaux #FACC15 · gaz #EA580C · électricité #9333EA · termites #92400E
+mérule #A16207 · humidité #0891B2 · infiltration #0E7490 · fissure #DB2777 · dégradation #9D174D
+matériau suspect #4C1D95 · radon #4D7C0F · DPE #15803D
 // rendu : disque plein (couleur), contour blanc, numéro n centré en blanc gras
 ```
 
@@ -88,7 +88,7 @@ Une archive ZIP de Visite express a été restaurée dans Reportage Photo 2.1.4 
 | Rapports de diagnostics antérieurs | toujours |
 | Liste des lots ou logements avec surfaces | plus d'un lot |
 | Règlement de copropriété et état descriptif de division | propriété = copropriété |
-| Programme ou descriptif des travaux | jamais (à cocher) |
+| Programme ou descriptif des travaux | un thème / une remarque « Travaux » existe dans la visite |
 | Factures d'énergie / caractéristiques du chauffage | jamais (à cocher) |
 | Contact sur site et modalités d'accès | pas de téléphone du contact dans la fiche |
 | Informations de facturation (SIRET, TVA intracommunautaire, références de facturation électronique) | toujours |
@@ -101,3 +101,12 @@ Chaque case reste modifiable ; on peut ajouter des documents libres. Le message 
 - Permis avant le 1er juillet 1997 : amiante concerné.
 - Permis après le 1er juillet 1997 : amiante en principe non concerné (à confirmer selon la mission).
 - Date inconnue : à demander au client.
+
+## 6. Ce que le prototype ne reprend pas de Reportage Photo
+
+Le prototype se concentre sur la visite commerciale. Ces fonctions de Reportage Photo n'y sont pas, et restent à conserver telles quelles lors de l'intégration :
+
+- les plans (import d'image ou de PDF, capture de carte IGN) et les repères posés sur les plans ;
+- la géolocalisation d'une photo extérieure ;
+- l'exclusion de photos par tag au moment de l'export ;
+- l'écran de gestion des tags (renommer, supprimer).

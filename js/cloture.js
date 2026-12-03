@@ -87,7 +87,7 @@
     { id: 'diags', l: 'les rapports de diagnostics antérieurs (DPE, gaz, électricité, termites…)', auto: () => true },
     { id: 'lots', l: 'la liste des lots ou logements avec leurs surfaces', auto: (f) => (f.lots || 0) > 1 },
     { id: 'copro', l: 'le règlement de copropriété et l\'état descriptif de division', auto: (f) => f.regime === 'Copropriété' },
-    { id: 'travaux', l: 'le programme ou le descriptif des travaux envisagés', auto: () => false },
+    { id: 'travaux', l: 'le programme ou le descriptif des travaux envisagés', auto: (f, d) => RP.remarques(d).some((t) => /^travaux/i.test(t.libelle)) },
     { id: 'energie', l: 'les factures d\'énergie ou les caractéristiques du chauffage', auto: () => false },
     { id: 'acces', l: 'les coordonnées du contact sur site et les modalités d\'accès (clés, badges, horaires)', auto: (f) => !f.contactTel },
     { id: 'facturation', l: 'vos informations de facturation : raison sociale, SIRET, n° de TVA intracommunautaire et, le cas échéant, les références attendues pour la facturation électronique (code service, n° d\'engagement)', auto: () => true },
@@ -100,7 +100,7 @@
     d.docs.ajouts ||= [];
     const f = d.fiche || {};
     return [
-      ...DOCS.map((x) => ({ ...x, coche: d.docs.forces[x.id] ?? x.auto(f) })),
+      ...DOCS.map((x) => ({ ...x, coche: d.docs.forces[x.id] ?? x.auto(f, d) })),
       ...d.docs.ajouts.map((a) => ({ id: a.id, l: a.l, coche: d.docs.forces[a.id] ?? true, perso: true })),
     ];
   }

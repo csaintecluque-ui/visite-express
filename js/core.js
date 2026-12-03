@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.0.5';
+  RP.VERSION = '1.0.6';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */
@@ -123,11 +123,11 @@
      les autres prennent une couleur de la palette, dans l'ordre de création. */
   const cle = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   RP.COULEURS_THEMES = {
-    amiante: '#D62828', plomb: '#1D4ED8', gaz: '#EA580C', electricite: '#CA8A04', termites: '#92400E',
-    merule: '#A16207', humidite: '#0891B2', infiltration: '#0E7490', fissure: '#7B2CBF', degradation: '#DB2777',
-    'materiau suspect': '#9F1239', radon: '#4D7C0F', dpe: '#15803D',
+    amiante: '#D62828', plomb: '#1D4ED8', travaux: '#FACC15', gaz: '#EA580C', electricite: '#9333EA',
+    termites: '#92400E', merule: '#A16207', humidite: '#0891B2', infiltration: '#0E7490', fissure: '#DB2777',
+    degradation: '#9D174D', 'materiau suspect': '#4C1D95', radon: '#4D7C0F', dpe: '#15803D',
   };
-  RP.PALETTE = ['#4338CA', '#65A30D', '#0F766E', '#9333EA', '#C2410C', '#0369A1', '#A21CAF', '#3F6212'];
+  RP.PALETTE = ['#4338CA', '#65A30D', '#0F766E', '#C2410C', '#0369A1', '#A21CAF', '#3F6212', '#334155'];
   RP.GRIS = '#64748B';
   RP.COULEUR_REPERE = '#1F2937';   /* repère sans thème */
   RP.remarques = (dossier) => (dossier.tags || []).filter((t) => t.type === 'remarque');
@@ -139,6 +139,14 @@
     if (fixe) return fixe;
     const libres = rem.filter((x) => !RP.COULEURS_THEMES[cle(x.libelle)]);
     return RP.PALETTE[libres.indexOf(t) % RP.PALETTE.length];
+  };
+  /* Remet le repère à la couleur actuelle de son thème ; renvoie true si elle a changé */
+  RP.recolorerRepere = (dossier, f) => {
+    if (!f.theme) return false;
+    const c = RP.couleurRemarque(dossier, f.theme);
+    if (c === RP.GRIS || f.couleur === c) return false;
+    f.couleur = c;
+    return true;
   };
   RP.themeDe = (dossier, f) => (f.theme ? RP.remarques(dossier).find((t) => t.id === f.theme) || null : null);
   RP.couleurPhoto = (dossier, photo) => {
@@ -407,8 +415,8 @@
     localisation: ['Extérieur', 'Façade', 'Toiture', 'Combles', 'Sous-sol', 'Cave', 'Parking', 'Hall d\'entrée',
       'Cage d\'escalier', 'Palier', 'Couloir', 'Local technique', 'Chaufferie', 'Local poubelles', 'Entrée', 'Séjour',
       'Cuisine', 'Chambre', 'Salle de bains', 'Salle d\'eau', 'WC', 'Bureau', 'Dégagement', 'Garage', 'Jardin', 'Balcon'],
-    remarque: ['Amiante', 'Plomb', 'Fissure', 'Humidité', 'Infiltration', 'Dégradation', 'Matériau suspect',
-      'Termites', 'Électricité', 'Gaz', 'Accès difficile', 'Non visité', 'Travaux prévus'],
+    remarque: ['Amiante', 'Plomb', 'Travaux', 'Fissure', 'Humidité', 'Infiltration', 'Dégradation', 'Matériau suspect',
+      'Termites', 'Électricité', 'Gaz', 'Accès difficile', 'Non visité'],
   };
   const norme = (s) => String(s).trim().replace(/\s+/g, ' ').slice(0, 60);
   RP.tags = {
@@ -479,12 +487,14 @@
      Renvoie le nombre de photos modifiées. */
   RP.renumeroterReperes = async (dossierId) => {
     const photos = await RP.photosDuDossier(dossierId);
+    const d = await RP.db.lire('dossiers', dossierId);
     let n = 0, modifiees = 0;
     for (const p of photos) {
       let change = false;
       for (const f of RP.reperesDe(p)) {
         n++;
         if (f.n !== n) { f.n = n; change = true; }
+        if (d && RP.recolorerRepere(d, f)) change = true;
       }
       if (change) { await RP.rendreApercu(p); modifiees++; }
     }

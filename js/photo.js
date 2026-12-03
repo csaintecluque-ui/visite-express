@@ -114,6 +114,7 @@
     RP.reperesDe(photo).forEach((f, i) => {
       const n = reperesAvant + i + 1;
       if (f.n !== n) { f.n = n; change = true; }
+      if (RP.recolorerRepere(RP.etat.dossier, f)) change = true;
     });
     return change;
   }
@@ -190,7 +191,7 @@
     const d = RP.etat.dossier;
     const presents = RP.remarques(d).map((t) => ({ id: t.id, libelle: t.libelle, couleur: RP.couleurRemarque(d, t.id) }));
     const deja = new Set(presents.map((t) => t.libelle.toLowerCase()));
-    const courants = ['Amiante', 'Plomb', 'Gaz', 'Électricité', 'Termites', 'Humidité'].filter((l) => !deja.has(l.toLowerCase())).slice(0, Math.max(2, 5 - presents.length));
+    const courants = ['Amiante', 'Plomb', 'Travaux', 'Gaz', 'Électricité', 'Termites', 'Humidité'].filter((l) => !deja.has(l.toLowerCase())).slice(0, Math.max(2, 5 - presents.length));
     return [...presents, ...courants.map((l) => ({ id: null, libelle: l })), { id: null, libelle: 'Autre', autre: true }];
   }
   async function choisirTheme(f, t) {
