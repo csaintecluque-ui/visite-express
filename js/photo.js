@@ -53,6 +53,8 @@
     majSousTitre(photos.length);
     rendrePieces();
     rendreRemarques();
+    rendreGps();
+    rendrePlans();
     activerRepere(false);
     rendreReperes();
     return true;
@@ -246,9 +248,76 @@
     const pieces = new Set(d.tags.filter((t) => t.type === 'localisation').map((t) => t.id));
     photo.tags = photo.tags.filter((id) => !pieces.has(id));
     if (tag) photo.tags.push(tag.id);
+    /* Pièce extérieure : la photo devient extérieure et se géolocalise */
+    const dehors = tag && RP.pieceExterieure(tag.libelle) && !photo.exterieure;
+    if (dehors) photo.exterieure = true;
     await RP.db.ecrire('photos', photo);
     rendrePieces();
     majSousTitre();
+    if (dehors) { rendreGps(); if (!photo.gps) releverPosition(); }
+  }
+
+  /* ---- Plans sur lesquels la photo est située ---- */
+  async function rendrePlans() {
+    const p = photo;
+    const plans = await RP.plans.plansDe(p.dossierId, p.id);
+    if (photo !== p) return;
+    $('#photo-plans').replaceChildren(
+      ...plans.map((pl) => el('button', {
+        class: 'puce puce--plan', type: 'button', 'aria-pressed': 'true', title: 'Voir le plan',
+        onclick: async () => { await terminer(); RP.plans.ouvrirPlan(pl.id); },
+      }, '🗺️ ' + pl.nom)),
+      el('button', {
+        class: 'puce puce--ajout', type: 'button',
+        onclick: async () => { await terminer(); RP.plans.situerPhoto(p.id); },
+      }, plans.length ? '＋ Autre plan / déplacer' : '＋ Situer sur un plan'));
+  }
+
+  /* ---- Géolocalisation d'une photo extérieure ---- */
+  function rendreGps() {
+    const actif = Boolean(photo.exterieure);
+    $('#photo-exterieure').checked = actif;
+    $('#photo-gps').hidden = !actif;
+    const coord = (v) => (Number.isFinite(v) ? String(Number(v.toFixed(6))) : '');
+    $('#photo-lat').value = coord(photo.gps?.latitude);
+    $('#photo-lon').value = coord(photo.gps?.longitude);
+    $('#btn-gps-photo').textContent = photo.gps ? '📍 Relever à nouveau' : '📍 Relever ma position';
+    RP.etat_('#etat-gps-photo', photo.gps?.precision ? `Position relevée (± ${Math.round(photo.gps.precision)} m)` : '');
+    majLienCarte();
+  }
+  function majLienCarte() {
+    const a = $('#lien-carte-photo');
+    const g = photo.gps;
+    a.hidden = !(g && Number.isFinite(g.latitude) && Number.isFinite(g.longitude));
+    if (!a.hidden) a.href = RP.lienCarte(g);
+  }
+  async function releverPosition() {
+    const p = photo;
+    const b = $('#btn-gps-photo');
+    b.disabled = true;
+    RP.etat_('#etat-gps-photo', 'Recherche de la position GPS…');
+    try {
+      const pos = await RP.geo.position();
+      p.gps = pos;
+      await RP.db.ecrire('photos', p);
+      if (photo === p) rendreGps();
+    } catch (e) {
+      if (photo === p) RP.etat_('#etat-gps-photo', e.message);
+    } finally { b.disabled = false; }
+  }
+  async function saisieCoordonnees() {
+    const lat = RP.geo.lireCoord($('#photo-lat').value, -90, 90);
+    const lon = RP.geo.lireCoord($('#photo-lon').value, -180, 180);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) {
+      RP.etat_('#etat-gps-photo', 'Coordonnée invalide : degrés décimaux attendus (ex. 48.8566 et 2.3522).');
+      return;
+    }
+    const avant = JSON.stringify(photo.gps || null);
+    photo.gps = lat != null && lon != null ? { latitude: lat, longitude: lon, precision: null } : null;
+    if (JSON.stringify(photo.gps) === avant) return;
+    RP.etat_('#etat-gps-photo', photo.gps ? 'Coordonnées saisies à la main.' : '');
+    majLienCarte();
+    await RP.db.ecrire('photos', photo);
   }
   async function rendreRemarques() {
     const d = RP.etat.dossier;
@@ -307,6 +376,7 @@
     const dossierId = photo.dossierId;
     const avaitReperes = RP.reperesDe(photo).length > 0;
     await RP.db.effacer('photos', photo.id);
+    await RP.plans.retirerPhoto(dossierId, photo.id);
     await RP.majDossier(RP.etat.dossier);
     photo = null;
     if (avaitReperes) await RP.renumeroterReperes(dossierId);
@@ -331,6 +401,20 @@
     });
     $('#photo-observation').addEventListener('blur', () => { enregistrerObservation(); if ($('#etat-micro').textContent.startsWith('Touchez')) RP.etat_('#etat-micro', ''); });
     $('#btn-micro').addEventListener('click', dicter);
+    $('#photo-exterieure').addEventListener('change', async (e) => {
+      photo.exterieure = e.target.checked;
+      await RP.db.ecrire('photos', photo);
+      rendreGps();
+      if (photo.exterieure && !photo.gps) releverPosition();
+    });
+    $('#btn-gps-photo').addEventListener('click', releverPosition);
+    ['#photo-lat', '#photo-lon'].forEach((s) => $(s).addEventListener('change', saisieCoordonnees));
+    /* Position relevée en arrière-plan (photo prise dans une pièce extérieure) */
+    document.addEventListener('vx-gps', (e) => {
+      if (photo?.id !== e.detail.id || photo.gps) return;
+      photo.gps = e.detail.gps;
+      if (RP.nav.courant === 'e-photo') rendreGps();
+    });
     document.addEventListener('keydown', (e) => {
       if (RP.nav.courant !== 'e-photo' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || RP.$('dialog[open]')) return;
       if (e.key === 'ArrowLeft' && voisins.prec) charger(voisins.prec);

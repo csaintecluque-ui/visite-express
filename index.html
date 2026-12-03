@@ -10,8 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/app.css?v=1.0.6">
-  <link rel="stylesheet" href="css/visite.css?v=1.0.6">
+  <link rel="stylesheet" href="css/app.css?v=1.1.0">
+  <link rel="stylesheet" href="css/visite.css?v=1.1.0">
   <script>
     try {
       const t = localStorage.getItem('vx-theme');
@@ -71,6 +71,11 @@
         <span id="fiche-progression" class="tuile__sous">0 / 0</span>
         <span class="jauge"><span id="fiche-jauge"></span></span>
       </button>
+      <button id="btn-plans" class="tuile" type="button">
+        <span class="tuile__icone" aria-hidden="true">🗺️</span>
+        <span class="tuile__titre">Plans</span>
+        <span id="plans-resume" class="tuile__sous">Image, PDF, carte IGN</span>
+      </button>
       <button id="btn-cloture" class="tuile" type="button">
         <span class="tuile__icone" aria-hidden="true">✅</span>
         <span class="tuile__titre">Clôturer</span>
@@ -122,6 +127,7 @@
   <div id="capture-derniere" class="derniere" hidden>
     <span id="derniere-libelle" class="derniere__libelle"></span>
     <button id="btn-derniere-reperes" class="derniere__btn" type="button">◎ Repères</button>
+    <button id="btn-derniere-plan" class="derniere__btn" type="button" hidden>🗺️ Situer</button>
     <button id="btn-derniere-drapeau" class="derniere__btn" type="button" aria-pressed="false">⚑ Plus tard</button>
   </div>
   <div class="camera__bas">
@@ -180,8 +186,130 @@
         <div class="bloc__entete"><h2>Remarques</h2></div>
         <div id="photo-remarques" class="puces"></div>
       </section>
+      <section class="bloc">
+        <div class="bloc__entete"><h2>Sur les plans</h2></div>
+        <div id="photo-plans" class="puces"></div>
+      </section>
+      <section class="bloc">
+        <label class="case">
+          <input id="photo-exterieure" type="checkbox">
+          <span>🌳 Photo extérieure géolocalisée</span>
+        </label>
+        <div id="photo-gps" class="gps" hidden>
+          <button id="btn-gps-photo" class="btn btn--plein" type="button">📍 Relever ma position</button>
+          <div class="gps__champs">
+            <label class="champ"><span>Latitude</span>
+              <input id="photo-lat" type="text" inputmode="decimal" autocomplete="off" placeholder="48.856600"></label>
+            <label class="champ"><span>Longitude</span>
+              <input id="photo-lon" type="text" inputmode="decimal" autocomplete="off" placeholder="2.352200"></label>
+          </div>
+          <p id="etat-gps-photo" class="etat etat--petit" aria-live="polite" hidden></p>
+          <a id="lien-carte-photo" class="lien" href="#" target="_blank" rel="noopener" hidden>Voir l'emplacement sur une carte ↗</a>
+        </div>
+      </section>
     </div>
   </main>
+</section>
+
+<!-- ============================ PLANS ============================ -->
+<section id="e-plans" class="ecran">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Retour à la visite">←</button>
+    <div class="barre__titres">
+      <h1 class="barre__titre">Plans de la visite</h1>
+      <p id="plans-sous-titre" class="barre__sous"></p>
+    </div>
+  </header>
+  <main class="contenu">
+    <div class="actions actions--deux">
+      <button id="btn-importer-plan" class="btn btn--principal btn--grand" type="button">📄 Importer un plan</button>
+      <button id="btn-capturer-carte" class="btn btn--grand" type="button">🛰️ Carte IGN</button>
+    </div>
+    <p class="etat etat--petit">Image ou PDF (une page = un plan). La carte IGN se capture avec une connexion ; ensuite tout fonctionne hors ligne.</p>
+    <p id="etat-plan" class="etat" aria-live="polite" hidden></p>
+    <ul id="grille-plans" class="grille grille--plans"></ul>
+    <div id="vide-plans" class="vide" hidden>
+      <div class="vide__icone" aria-hidden="true">🗺️</div>
+      <h2>Aucun plan</h2>
+      <p>Préparez la visite : importez les plans d'étage ou capturez une carte du site, pour y situer vos photos et les annoter.</p>
+    </div>
+    <input id="in-plan" type="file" accept="image/*,application/pdf" hidden>
+  </main>
+</section>
+
+<!-- ============================ PLAN ============================ -->
+<section id="e-plan" class="ecran ecran--plein">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Retour">←</button>
+    <div class="barre__titres">
+      <h1 id="plan-titre" class="barre__titre">Plan</h1>
+      <p id="plan-sous-titre" class="barre__sous"></p>
+    </div>
+    <button id="btn-renommer-plan" class="icone-btn" type="button" aria-label="Renommer le plan" title="Renommer">✎</button>
+    <button id="btn-supprimer-plan" class="icone-btn" type="button" aria-label="Supprimer le plan" title="Supprimer">🗑</button>
+  </header>
+  <main id="plan-scene" class="scene">
+    <div id="plan-feuille" class="feuille">
+      <img id="plan-image" alt="Plan" draggable="false">
+      <div id="plan-reperes" class="reperes"></div>
+    </div>
+    <p id="plan-aide" class="aide-flottante" hidden></p>
+    <button id="btn-plan-gps" class="plan-gps" type="button" hidden></button>
+    <div class="zoom">
+      <button id="btn-plan-zplus" type="button" aria-label="Zoomer">+</button>
+      <button id="btn-plan-zmoins" type="button" aria-label="Dézoomer">−</button>
+      <button id="btn-plan-zfit" type="button" aria-label="Ajuster à l'écran">⤢</button>
+    </div>
+    <div id="apercu" class="apercu" hidden>
+      <button id="apercu-fermer" class="apercu__fermer" type="button" aria-label="Fermer l'aperçu">✕</button>
+      <img id="apercu-img" alt="">
+      <div class="apercu__infos">
+        <strong id="apercu-num"></strong>
+        <div id="apercu-tags" class="puces puces--mini"></div>
+      </div>
+      <p id="apercu-note" class="apercu__note" hidden></p>
+      <button id="apercu-ouvrir" class="btn btn--principal btn--plein" type="button">Ouvrir la photo</button>
+    </div>
+  </main>
+  <div class="barre-bas">
+    <button id="btn-mode-repere" class="btn btn--principal" type="button">＋ Photo sur le plan</button>
+    <button id="btn-annoter-plan" class="btn" type="button">✏️ Annoter</button>
+    <button id="btn-legende" class="btn" type="button" aria-label="Légende">Légende</button>
+  </div>
+</section>
+
+<!-- ============================ CARTE IGN ============================ -->
+<section id="e-carte" class="ecran ecran--plein">
+  <header class="barre">
+    <button class="icone-btn" data-retour type="button" aria-label="Fermer la carte">←</button>
+    <div class="barre__titres">
+      <h1 class="barre__titre">Carte IGN</h1>
+      <p class="barre__sous">Cadrez le site, puis capturez</p>
+    </div>
+  </header>
+  <div class="carte-outils">
+    <form id="form-carte" class="carte-recherche">
+      <input id="carte-q" type="search" placeholder="Adresse ou lieu…" autocomplete="off" enterkeyhint="search">
+      <button class="btn btn--principal" type="submit" aria-label="Rechercher">🔍</button>
+      <button id="btn-carte-gps" class="btn" type="button" aria-label="Ma position" title="Ma position">📍</button>
+    </form>
+    <div class="segment" role="group" aria-label="Fond de carte">
+      <button class="segment__btn segment__btn--actif" data-fond="plan" type="button">🗺️ Plan</button>
+      <button class="segment__btn" data-fond="satellite" type="button">🛰️ Satellite</button>
+    </div>
+  </div>
+  <main id="carte-scene" class="scene scene--carte">
+    <canvas id="carte-canvas"></canvas>
+    <div class="mire" aria-hidden="true"></div>
+    <p id="carte-attrib" class="carte-attrib"></p>
+    <p id="carte-message" class="aide-flottante" hidden></p>
+  </main>
+  <div class="barre-bas">
+    <button id="btn-carte-zmoins" class="btn" type="button" aria-label="Dézoomer">−</button>
+    <span id="carte-z" class="carte-z">z15</span>
+    <button id="btn-carte-zplus" class="btn" type="button" aria-label="Zoomer">+</button>
+    <button id="btn-carte-capturer" class="btn btn--principal" type="button">📸 Capturer comme plan</button>
+  </div>
 </section>
 
 <!-- ============================ ANNOTATION (éditeur complet) ============================ -->
@@ -298,8 +426,9 @@
     </div>
 
     <div id="onglet-pdf" class="onglet" hidden>
-      <p class="fenetre__texte">Compte rendu de visite : fiche bâtiment, notes générales, puis les photos dans l'ordre (annotées si elles l'ont été), avec pièce, remarques et note.</p>
+      <p class="fenetre__texte">Compte rendu de visite : fiche bâtiment, notes générales, plans (annotés, avec les photos situées), puis les photos dans l'ordre, avec pièce, remarques, situation et note.</p>
       <p id="pdf-alerte" class="alerte" hidden></p>
+      <label id="bloc-pdf-plans" class="case" hidden><input id="pdf-plans" type="checkbox" checked><span>Inclure les plans (photos situées)</span></label>
       <label class="case"><input id="pdf-photos" type="checkbox" checked><span>Inclure les photos</span></label>
       <p id="etat-export" class="etat" aria-live="polite" hidden></p>
       <div class="pile">
@@ -369,6 +498,46 @@
       <button value="ok" class="btn btn--principal">Enregistrer</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="d-repere" class="fenetre">
+  <div class="fenetre__corps">
+    <h2>Quelle photo situer ici ?</h2>
+    <div class="pile">
+      <button id="btn-repere-existante" class="btn btn--principal btn--grand btn--plein" type="button">🖼️ Une photo de la visite</button>
+      <button id="btn-repere-nouvelle" class="btn btn--grand btn--plein" type="button">📷 Prendre une photo</button>
+      <button id="btn-repere-galerie" class="btn btn--grand btn--plein" type="button">📁 Une image de la galerie</button>
+      <button class="btn btn--plein" type="button" data-fermer>Annuler</button>
+    </div>
+    <input id="in-repere-camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="in-repere-galerie" type="file" accept="image/*" hidden>
+  </div>
+</dialog>
+
+<dialog id="d-choix-photo" class="fenetre fenetre--large">
+  <div class="fenetre__corps">
+    <h2>Choisir une photo</h2>
+    <p class="etat etat--petit">✓ = déjà située sur ce plan (elle sera déplacée ici)</p>
+    <ul id="choix-photos" class="grille grille--choix"></ul>
+    <div class="fenetre__actions"><button type="button" class="btn" data-fermer>Annuler</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-choix-plan" class="fenetre fenetre--large">
+  <div class="fenetre__corps">
+    <h2>Sur quel plan ?</h2>
+    <ul id="choix-plans" class="grille grille--plans grille--choix-plans"></ul>
+    <div class="fenetre__actions"><button type="button" class="btn" data-fermer>Annuler</button></div>
+  </div>
+</dialog>
+
+<dialog id="d-legende" class="fenetre">
+  <div class="fenetre__corps">
+    <h2>Légende du plan</h2>
+    <p class="etat etat--petit">Chaque carré porte le numéro de la photo ; sa couleur est celle de la première remarque de la photo.</p>
+    <div id="legende" class="legende"></div>
+    <div class="fenetre__actions"><button type="button" class="btn btn--principal" data-fermer>Fermer</button></div>
+  </div>
 </dialog>
 
 <dialog id="d-confirmer" class="fenetre">
@@ -441,13 +610,16 @@
 
 <script src="lib/jszip.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="js/core.js?v=1.0.6"></script>
-<script src="js/visites.js?v=1.0.6"></script>
-<script src="js/capture.js?v=1.0.6"></script>
-<script src="js/photo.js?v=1.0.6"></script>
-<script src="js/annotation.js?v=1.0.6"></script>
-<script src="js/batiment.js?v=1.0.6"></script>
-<script src="js/cloture.js?v=1.0.6"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="js/core.js?v=1.1.0"></script>
+<script src="js/visites.js?v=1.1.0"></script>
+<script src="js/capture.js?v=1.1.0"></script>
+<script src="js/photo.js?v=1.1.0"></script>
+<script src="js/annotation.js?v=1.1.0"></script>
+<script src="js/plans.js?v=1.1.0"></script>
+<script src="js/carte.js?v=1.1.0"></script>
+<script src="js/batiment.js?v=1.1.0"></script>
+<script src="js/cloture.js?v=1.1.0"></script>
 <script>RP.demarrer();</script>
 </body>
 </html>

@@ -2,13 +2,14 @@
    cloture.js — sorties de fin de visite :
    • résumé texte structuré à copier (devis, Registre, BlueGen) ;
    • mail de demande des documents manquants (pré-coché d'après la fiche) ;
-   • compte rendu PDF ; sauvegarde ZIP et restauration.
+   • compte rendu PDF (avec les plans) ; sauvegarde ZIP et restauration.
    ====================================================================== */
 'use strict';
 (() => {
   const { $, el } = RP;
   let corpsModifie = false;
   let dernierFichier = null;
+  let nbPlansVisite = 0;   // des plans déjà fournis : inutile de les redemander par mail
 
   /* ================================================================ Données communes */
   /* Fiche bâtiment regroupée par section, sans le contact (repris à part) ni les notes générales */
@@ -31,8 +32,14 @@
   async function donnees() {
     const d = RP.etat.dossier;
     const photos = await RP.photosDuDossier(d.id);
-    return { d, f: d.fiche || {}, photos, num: RP.numeros(photos), reg: await RP.reglages.lire() };
+    const plans = await RP.plans.plansDuDossier(d.id);
+    /* Plans où chaque photo est située */
+    const plansDe = new Map();
+    for (const pl of plans) for (const r of pl.reperes || []) (plansDe.get(r.photoId) || plansDe.set(r.photoId, []).get(r.photoId)).push(pl.nom);
+    return { d, f: d.fiche || {}, photos, num: RP.numeros(photos), reg: await RP.reglages.lire(), plans, plansDe };
   }
+  const gpsDe = (p) => (p.exterieure && Number.isFinite(p.gps?.latitude) && Number.isFinite(p.gps?.longitude)
+    ? `${p.gps.latitude.toFixed(6)}, ${p.gps.longitude.toFixed(6)}` : '');
   function parPiece(d, photos) {
     const groupes = new Map();
     for (const t of d.tags.filter((x) => x.type === 'localisation')) groupes.set(t.id, { titre: t.libelle, photos: [] });
@@ -43,7 +50,7 @@
 
   /* ================================================================ Résumé */
   async function resume() {
-    const { d, f, photos, num } = await donnees();
+    const { d, f, photos, num, plans, plansDe } = await donnees();
     const L = [];
     L.push(`VISITE — ${d.nom}`);
     L.push([`Date : ${RP.dateCourte(d.dateCreation)}`, d.adresse && `Adresse : ${d.adresse}`, d.reference && `Réf. : ${d.reference}`].filter(Boolean).join(' · '));
@@ -68,6 +75,8 @@
           if (rem.length) morceaux.push(rem.join(', '));
           if ((p.observation || '').trim()) morceaux.push(p.observation.trim().replace(/\s*\n\s*/g, ' '));
           L.push(`  • ${morceaux.join(' — ')}${p.aAnnoter ? ' [à annoter]' : ''}`);
+          const situation = [plansDe.has(p.id) && 'plan : ' + plansDe.get(p.id).join(', '), gpsDe(p) && 'GPS : ' + gpsDe(p)].filter(Boolean);
+          if (situation.length) L.push(`      ${situation.join(' · ')}`);
           for (const f of RP.reperesDe(p)) {
             const th = RP.themeDe(d, f);
             L.push(`      Repère ${f.n}${th ? ' (' + th.libelle + ')' : ''} : ${(f.note || '').trim() || '(sans note)'}`);
@@ -75,12 +84,19 @@
         }
       }
     }
+    if (plans.length) {
+      L.push('', `PLANS (${plans.length})`);
+      for (const pl of plans) {
+        const nums = (pl.reperes || []).map((r) => num.get(r.photoId)).filter(Boolean).sort((a, b) => a - b);
+        L.push(`- ${pl.nom}${(pl.annotations || []).length ? ' (annoté)' : ''} : ${nums.length ? (nums.length > 1 ? 'photos ' : 'photo ') + nums.join(', ') : 'aucune photo située'}`);
+      }
+    }
     return L.join('\n');
   }
 
   /* ================================================================ Mail */
   const DOCS = [
-    { id: 'plans', l: 'les plans des locaux (PDF ou DWG)', auto: () => true },
+    { id: 'plans', l: 'les plans des locaux (PDF ou DWG)', auto: () => !nbPlansVisite },
     { id: 'permis', l: 'la date du permis de construire (ou à défaut l\'année de construction)', auto: (f) => !f.annee && (!f.periode || f.periode === 'inconnue') },
     { id: 'dta', l: 'le Dossier Technique Amiante (DTA) et les rapports de repérage amiante existants', auto: (f) => f.periode !== 'apres1997' },
     { id: 'crep', l: 'le constat de risque d\'exposition au plomb (CREP) existant', auto: (f) => f.periode === 'avant1949' },
@@ -182,7 +198,7 @@
 
   async function genererPdf() {
     const { jsPDF } = window.jspdf;
-    const { d, f, photos, num, reg } = await donnees();
+    const { d, f, photos, num, reg, plans, plansDe } = await donnees();
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const M = 14, LP = 210, HP = 297, BAS = HP - M - 8;
     const police = (style, taille, couleur = ENCRE) => { pdf.setFont('helvetica', style); pdf.setFontSize(taille); pdf.setTextColor(...couleur); };
@@ -306,6 +322,62 @@
       }
     }
 
+    /* Plans : une page paysage chacun, photos situées en carrés numérotés */
+    if ($('#pdf-plans').checked) {
+      for (const pl of plans) {
+        progression(`Plan « ${pl.nom} »…`);
+        pdf.addPage('a4', 'landscape');
+        const L2 = 297, H2 = 210;
+        police('bold', 13, COBALT);
+        pdf.text(txt('Plan : ' + pl.nom), M, M + 4);
+        const source = pl.apercu || pl.image;
+        const im = await RP.decoder(source);
+        const { l, h } = RP.dimensions(im);
+        if (im.close) im.close();
+        const haut = 22, dispoL = L2 - 2 * M, dispoH = H2 - haut - 22;
+        const k = Math.min(dispoL / l, dispoH / h);
+        const iw = l * k, ih = h * k, ix = (L2 - iw) / 2;
+        pdf.addImage(await octets(source), 'JPEG', ix, haut, iw, ih, undefined, 'FAST');
+        pdf.setDrawColor(...TRAIT);
+        pdf.setLineWidth(0.2);
+        pdf.rect(ix, haut, iw, ih);
+        const utilisees = new Set();
+        const parId = new Map(photos.map((p) => [p.id, p]));
+        for (const r of pl.reperes || []) {
+          const p = parId.get(r.photoId);
+          if (!p) continue;
+          const n = num.get(p.id);
+          const t = RP.remarques(d).find((x) => (p.tags || []).includes(x.id));
+          utilisees.add(t ? t.id : '');
+          const c = 7, cx = ix + r.x * iw, cy = haut + r.y * ih;
+          pdf.setFillColor(...rgb(RP.couleurPhoto(d, p)));
+          pdf.setDrawColor(255, 255, 255);
+          pdf.setLineWidth(0.6);
+          pdf.roundedRect(cx - c / 2, cy - c / 2, c, c, 1.1, 1.1, 'FD');
+          police('bold', n > 99 ? 8 : 10, [255, 255, 255]);
+          pdf.text(String(n), cx, cy + 0.1, { align: 'center', baseline: 'middle' });
+        }
+        /* Légende : couleurs utilisées sur ce plan */
+        let lx = M;
+        const ly = H2 - 15.5;
+        police('italic', 8, GRIS);
+        const aide = (pl.reperes || []).length ? 'Carré = numéro de la photo.' : 'Aucune photo située sur ce plan.';
+        pdf.text(aide, lx, ly);
+        lx += pdf.getTextWidth(aide) + 6;
+        police('normal', 8.5);
+        const items = [...RP.remarques(d).filter((t) => utilisees.has(t.id)).map((t) => [RP.couleurRemarque(d, t.id), t.libelle]),
+          ...(utilisees.has('') ? [[RP.GRIS, 'Sans remarque']] : [])];
+        for (const [coul, lib] of items) {
+          const lt = pdf.getTextWidth(txt(lib));
+          if (lx + lt + 8 > L2 - M) break;
+          pdf.setFillColor(...rgb(coul));
+          pdf.rect(lx, ly - 2.9, 3.4, 3.4, 'F');
+          pdf.text(txt(lib), lx + 5, ly);
+          lx += lt + 10;
+        }
+      }
+    }
+
     /* Photos : deux par page */
     if ($('#pdf-photos').checked) {
       const blocH = (HP - 2 * M - 8) / 2;
@@ -349,6 +421,25 @@
             pdf.circle(xi + 1.3, yi - 1.1, 1.3, 'F');
             pdf.text(lg, xi + 4, yi);
             yi += lg.length * lh;
+          }
+          yi += 2.5;
+        }
+        const surPlans = (plansDe.get(p.id) || []).map((nom) => 'Plan : ' + nom);
+        if (surPlans.length || gpsDe(p)) {
+          rubrique('SITUATION');
+          police('normal', 9.5);
+          for (const s of surPlans) {
+            const lg = pdf.splitTextToSize(txt(s), li);
+            pdf.text(lg, xi, yi);
+            yi += lg.length * lh;
+          }
+          if (gpsDe(p)) {
+            /* Coordonnées cliquables : ouvrent la carte à l'emplacement de la photo */
+            const t = 'GPS : ' + gpsDe(p);
+            pdf.setTextColor(...COBALT);
+            pdf.text(t, xi, yi);
+            pdf.link(xi, yi - 3.4, pdf.getTextWidth(t), 4.4, { url: RP.lienCarte(p.gps) });
+            yi += lh;
           }
           yi += 2.5;
         }
@@ -396,12 +487,13 @@
     const total = pdf.getNumberOfPages();
     for (let i = 1; i <= total; i++) {
       pdf.setPage(i);
+      const lp = pdf.internal.pageSize.getWidth(), hp = pdf.internal.pageSize.getHeight();
       pdf.setDrawColor(...TRAIT);
       pdf.setLineWidth(0.2);
-      pdf.line(M, HP - 10, LP - M, HP - 10);
+      pdf.line(M, hp - 10, lp - M, hp - 10);
       police('normal', 7.5, GRIS);
-      pdf.text(txt(`${d.nom} · visite du ${RP.dateCourte(d.dateCreation)}`).slice(0, 110), M, HP - 6);
-      pdf.text(`Page ${i} / ${total}`, LP - M, HP - 6, { align: 'right' });
+      pdf.text(txt(`${d.nom} · visite du ${RP.dateCourte(d.dateCreation)}`).slice(0, 110), M, hp - 6);
+      pdf.text(`Page ${i} / ${total}`, lp - M, hp - 6, { align: 'right' });
     }
     livrer(pdf.output('blob'), nomFichier('pdf'));
     progression(`Compte rendu généré : ${RP.pluriel(total, 'page')}.`);
@@ -409,7 +501,7 @@
 
   /* ================================================================ ZIP */
   async function genererZip() {
-    const { d, photos, num } = await donnees();
+    const { d, photos, num, plans } = await donnees();
     const zip = new JSZip();
     const contenu = {
       format: 'photo-report', versionFormat: 2, application: 'Visite express', versionApplication: RP.VERSION,
@@ -432,12 +524,25 @@
         annotations: p.annotations || [], dateCreation: p.dateCreation,
       });
     });
+    /* Plans : « fichier » = plan tel qu'il s'affiche (annotations comprises) ;
+       l'original et les annotations modifiables sont gardés à part */
+    plans.forEach((pl, i) => {
+      const base = `plans/plan-${String(i + 1).padStart(2, '0')}`;
+      zip.file(`${base}.jpg`, pl.apercu || pl.image);
+      let fichierOriginal = null;
+      if (pl.apercu) { fichierOriginal = `${base}-original.jpg`; zip.file(fichierOriginal, pl.image); }
+      contenu.plans.push({
+        id: pl.id, nom: pl.nom, fichier: `${base}.jpg`, fichierOriginal, annotations: pl.annotations || [], geo: pl.geo || null,
+        dateCreation: pl.dateCreation, reperes: (pl.reperes || []).filter((r) => num.has(r.photoId))
+          .map((r) => ({ id: r.id, photoId: r.photoId, numeroPhoto: num.get(r.photoId), x: r.x, y: r.y })),
+      });
+    });
     zip.file('donnees.json', JSON.stringify(contenu, null, 2), { compression: 'DEFLATE' });
     zip.file('resume.txt', await resume(), { compression: 'DEFLATE' });
     const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE', mimeType: 'application/zip' },
       (m) => progression(`Création de l'archive… ${Math.round(m.percent)} %`));
     livrer(blob, nomFichier('zip'));
-    progression(`Sauvegarde créée : ${RP.pluriel(photos.length, 'photo')}. Elle se restaure depuis l'accueil.`);
+    progression(`Sauvegarde créée : ${RP.pluriel(photos.length, 'photo')}${plans.length ? ', ' + RP.pluriel(plans.length, 'plan') : ''}. Elle se restaure depuis l'accueil.`);
   }
 
   /* ================================================================ Restauration */
@@ -507,6 +612,7 @@
       const metas = (Array.isArray(data.photos) ? data.photos : []).slice()
         .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || (a.dateCreation ?? 0) - (b.dateCreation ?? 0));
       let precedent = 0, nb = 0;
+      const correspondance = new Map();   // ancien id de photo → nouvel id (repères des plans)
       for (let i = 0; i < metas.length; i++) {
         const m = metas[i];
         etat(`Restauration : photo ${i + 1} / ${metas.length}…`);
@@ -519,8 +625,10 @@
         const vignette = await RP.versJpeg(visuel, 360, 0.72);
         if (visuel.close) visuel.close();
         precedent = Math.max(nombre(m.dateCreation) ? m.dateCreation : 0, precedent + 1);
+        const id = RP.uid();
+        if (m.id != null) correspondance.set(String(m.id), id);
         await RP.db.ecrire('photos', {
-          id: RP.uid(), dossierId: dossier.id, image, vignette, apercu,
+          id, dossierId: dossier.id, image, vignette, apercu,
           annotations: (Array.isArray(m.annotations) ? m.annotations : []).filter(formeValide),
           tags: (Array.isArray(m.tags) ? m.tags.map(String) : []).filter((id) => tags.some((t) => t.id === id)),
           observation: String(m.observation || ''), aAnnoter: Boolean(m.aAnnoter), exterieure: Boolean(m.exterieure),
@@ -528,8 +636,34 @@
         });
         nb++;
       }
+      const plans = Array.isArray(data.plans) ? data.plans : [];
+      let nbPlans = 0;
+      for (let i = 0; i < plans.length; i++) {
+        const m = plans[i];
+        etat(`Restauration : plan ${i + 1} / ${plans.length}…`);
+        const entree = m.fichier && zip.file(m.fichier);
+        if (!entree) continue;
+        const affiche = await jpeg(entree);
+        const eo = m.fichierOriginal && zip.file(m.fichierOriginal);
+        const image = eo ? await jpeg(eo) : affiche;
+        const visuel = await RP.decoder(affiche);
+        const vignette = await RP.versJpeg(visuel, 480, 0.75);
+        if (visuel.close) visuel.close();
+        const annotations = eo ? (Array.isArray(m.annotations) ? m.annotations : []).filter(formeValide) : [];
+        const g = m.geo;
+        await RP.db.ecrire('plans', {
+          id: RP.uid(), dossierId: dossier.id, nom: String(m.nom || `Plan ${i + 1}`).slice(0, 80), image, vignette,
+          apercu: annotations.length ? affiche : null, annotations,
+          geo: g && ['z', 'ox', 'oy', 'l', 'h'].every((k) => nombre(g[k])) && g.l > 0 && g.h > 0 ? { z: g.z, ox: g.ox, oy: g.oy, l: g.l, h: g.h } : null,
+          dateCreation: nombre(m.dateCreation) ? m.dateCreation : Date.now() + i,
+          reperes: (Array.isArray(m.reperes) ? m.reperes : [])
+            .filter((r) => r && correspondance.has(String(r.photoId)) && nombre(r.x) && nombre(r.y))
+            .map((r) => ({ id: RP.uid(), x: Math.min(1, Math.max(0, r.x)), y: Math.min(1, Math.max(0, r.y)), photoId: correspondance.get(String(r.photoId)) })),
+        });
+        nbPlans++;
+      }
       await RP.renumeroterReperes(dossier.id);
-      etat(`« ${dossier.nom} » restaurée : ${RP.pluriel(nb, 'photo')}.`);
+      etat(`« ${dossier.nom} » restaurée : ${RP.pluriel(nb, 'photo')}${nbPlans ? ', ' + RP.pluriel(nbPlans, 'plan') : ''}.`);
     } catch (e) {
       if (dossier) await RP.db.supprimerDossier(dossier.id).catch(() => {});
       etat('Restauration impossible : ' + (e.message || 'archive illisible') + '.');
@@ -547,7 +681,9 @@
     if (nom === 'mail') { rendreDocs(); regenerer(); }
   }
   async function ouvrir() {
-    const { d, f, photos } = await donnees();
+    const { d, f, photos, plans } = await donnees();
+    nbPlansVisite = plans.length;
+    $('#bloc-pdf-plans').hidden = !plans.length;
     $('#cloture-sous-titre').textContent = d.nom;
     $('#resume-texte').value = await resume();
     $('#mail-a').value = f.contactEmail || '';

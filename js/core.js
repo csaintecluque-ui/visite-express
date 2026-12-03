@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.0.6';
+  RP.VERSION = '1.1.0';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */
@@ -59,13 +59,15 @@
     function ouvrir() {
       if (base) return Promise.resolve(base);
       return new Promise((resoudre, rejeter) => {
-        const r = indexedDB.open('visite-express', 1);
+        const r = indexedDB.open('visite-express', 2);
         r.onupgradeneeded = () => {
           const b = r.result;
-          b.createObjectStore('dossiers', { keyPath: 'id' });
-          b.createObjectStore('photos', { keyPath: 'id' }).createIndex('dossier', 'dossierId');
-          b.createObjectStore('bibliotheque', { keyPath: 'id' });
-          b.createObjectStore('reglages', { keyPath: 'cle' });
+          const manque = (m) => !b.objectStoreNames.contains(m);
+          if (manque('dossiers')) b.createObjectStore('dossiers', { keyPath: 'id' });
+          if (manque('photos')) b.createObjectStore('photos', { keyPath: 'id' }).createIndex('dossier', 'dossierId');
+          if (manque('bibliotheque')) b.createObjectStore('bibliotheque', { keyPath: 'id' });
+          if (manque('reglages')) b.createObjectStore('reglages', { keyPath: 'cle' });
+          if (manque('plans')) b.createObjectStore('plans', { keyPath: 'id' }).createIndex('dossier', 'dossierId');
         };
         r.onsuccess = () => {
           base = r.result;
@@ -97,9 +99,11 @@
       async supprimerDossier(id) {
         const b = await ouvrir();
         const clesPhotos = await requete('photos', 'readonly', (s) => s.index('dossier').getAllKeys(id));
+        const clesPlans = await requete('plans', 'readonly', (s) => s.index('dossier').getAllKeys(id));
         return new Promise((resoudre, rejeter) => {
-          const t = b.transaction(['dossiers', 'photos'], 'readwrite');
+          const t = b.transaction(['dossiers', 'photos', 'plans'], 'readwrite');
           clesPhotos.forEach((k) => t.objectStore('photos').delete(k));
+          clesPlans.forEach((k) => t.objectStore('plans').delete(k));
           t.objectStore('dossiers').delete(id);
           t.oncomplete = () => resoudre();
           t.onerror = () => rejeter(t.error);
@@ -461,6 +465,20 @@
     return p;
   };
   RP.reperesDe = (p) => (p.annotations || []).filter((f) => f.type === 'repere');
+  RP.lienCarte = (g) => `https://www.openstreetmap.org/?mlat=${g.latitude}&mlon=${g.longitude}#map=19/${g.latitude}/${g.longitude}`;
+  /* Pièces « dehors » : les photos qui y sont prises sont géolocalisées d'office */
+  RP.pieceExterieure = (libelle) => /^(ext[ée]rieur|fa[çc]ade|toiture|jardin|cour\b|terrasse|balcon|abords|parvis)/i.test(String(libelle || '').trim());
+  /* Relève la position en arrière-plan pour une photo extérieure (sans écraser une saisie) */
+  RP.geolocaliserPhoto = async (p) => {
+    const pos = await RP.geo.position();
+    const frais = await RP.db.lire('photos', p.id);
+    if (!frais || !frais.exterieure || frais.gps) return frais?.gps || null;
+    frais.gps = pos;
+    p.gps = pos;
+    await RP.db.ecrire('photos', frais);
+    document.dispatchEvent(new CustomEvent('vx-gps', { detail: { id: p.id, gps: pos } }));
+    return pos;
+  };
   RP.pieceDe = (dossier, p) => RP.tagsDe(dossier, p, 'localisation')[0] || null;
 
   /* Redessine la photo annotée (aperçu + vignette) à partir de l'originale et des formes */
@@ -663,6 +681,8 @@
     RP.capture.init();
     RP.photo.init();
     RP.annotation.init();
+    RP.plans.init();
+    RP.carte.init();
     RP.batiment.init();
     RP.cloture.init();
     RP.visites.afficher();

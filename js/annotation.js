@@ -1,5 +1,5 @@
 /* ======================================================================
-   annotation.js — éditeur d'annotations sur une photo.
+   annotation.js — éditeur d'annotations d'une photo ou d'un plan.
    Les formes restent des objets séparés (jamais fondues dans l'original) :
    on peut rouvrir la photo plus tard pour déplacer ou supprimer une forme.
    Formes : trace (main levée), fleche, rectangle, ellipse, texte.
@@ -16,6 +16,8 @@
   const lctx = loupe.getContext('2d');
 
   let image = null, photo = null, formes = [], historique = [], pos = 0, sel = null, modifie = false;
+  /* magasin : 'photos' ou 'plans' ; facteur : épaisseurs plus fortes sur les grandes images (plans) */
+  let magasin = 'photos', coteVignette = 360, facteur = 1;
   let outil = 'selection', couleur = '#E53935', epaisseur = 6, style = 'plein', pointe = 'pleine';
   const vue = { s: 1, x: 0, y: 0, fit: 1 };
   const ptrs = new Map();
@@ -25,10 +27,13 @@
   const POINTES = { pleine: '▶ Pointe pleine', ouverte: '＞ Pointe ouverte', double: '◀▶ Double' };
 
   /* ---------------------------------------------------- Ouverture */
-  async function ouvrir(p) {
+  async function ouvrir(p, options = {}) {
     photo = p;
+    magasin = options.magasin || 'photos';
+    coteVignette = magasin === 'plans' ? 480 : 360;
     image = await RP.decoder(p.image);
     const { l, h } = RP.dimensions(image);
+    facteur = Math.max(1, Math.max(l, h) / 1600);
     canvas.width = l;
     canvas.height = h;
     canvas.style.width = l + 'px';
@@ -356,7 +361,7 @@
     }
     if (outil === 'texte') { geste = { type: 'texte', p, x0: e.clientX, y0: e.clientY }; return; }
     sel = null;
-    const base = { id: RP.uid(), couleur, epaisseur, style };
+    const base = { id: RP.uid(), couleur, epaisseur: Math.round(epaisseur * facteur), style };
     const f = outil === 'trace'
       ? { ...base, type: 'trace', points: [{ x: p.x, y: p.y }] }
       : { ...base, type: outil, x1: p.x, y1: p.y, x2: p.x, y2: p.y, ...(outil === 'fleche' ? { pointe } : {}) };
@@ -447,12 +452,12 @@
       photo.annotations = JSON.parse(JSON.stringify(formes));
       if (formes.length) {
         photo.apercu = await RP.versBlob(canvas, 'image/jpeg', 0.88);
-        photo.vignette = await RP.versJpeg(canvas, 360, 0.72);
+        photo.vignette = await RP.versJpeg(canvas, coteVignette, 0.72);
       } else {
         photo.apercu = null;
-        photo.vignette = await RP.versJpeg(image, 360, 0.72);
+        photo.vignette = await RP.versJpeg(image, coteVignette, 0.72);
       }
-      await RP.db.ecrire('photos', photo);
+      await RP.db.ecrire(magasin, photo);
       await RP.majDossier(RP.etat.dossier);
       modifie = false;
       RP.nav.retour();
@@ -497,7 +502,7 @@
     RP.$$('#annot-epaisseurs .ep').forEach((b) => b.addEventListener('click', () => {
       epaisseur = Number(b.dataset.ep);
       RP.$$('#annot-epaisseurs .ep').forEach((x) => x.classList.toggle('ep--active', x === b));
-      surSelection((f) => { if (f.type === 'texte') f.taille = tailleTexte(epaisseur); else f.epaisseur = epaisseur; });
+      surSelection((f) => { if (f.type === 'texte') f.taille = tailleTexte(epaisseur); else if (f.type !== 'repere') f.epaisseur = Math.round(epaisseur * facteur); });
     }));
     $('#btn-annot-style').addEventListener('click', () => {
       style = style === 'plein' ? 'pointille' : 'plein';

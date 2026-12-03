@@ -3,13 +3,13 @@
 .btn--geant { min-height: 72px; font-size: 19px; border-radius: 14px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(18, 64, 224, .28); }
 
 /* ---------- Tableau de bord de la visite ---------- */
-.tuiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+.tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .tuile {
   display: grid; gap: 2px; justify-items: start; text-align: left; padding: 12px 14px; min-height: 96px;
   border: 1px solid var(--line); border-radius: var(--rayon); background: var(--surface); box-shadow: var(--ombre);
 }
 .tuile__icone { font-size: 22px; }
-.tuile__titre { font-weight: 800; font-size: 16px; }
+.tuile__titre { font-weight: 800; font-size: 15px; line-height: 1.2; }
 .tuile__sous { font-size: 13px; color: var(--ink-2); }
 .jauge { width: 100%; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
 .jauge span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .3s; }
@@ -137,3 +137,20 @@ select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 16px; bord
 .repere-bloc { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .repere-bloc:last-child { border-bottom: 0; padding-bottom: 0; }
 .repere-themes { padding-left: 42px; }
+
+/* ---- Plans ---- */
+@media (max-width: 380px) { .tuile { padding: 10px; } .tuile__titre { font-size: 14px; } .tuile__sous { font-size: 12px; } }
+/* Repère de plan : carré au numéro de la photo (les repères posés sur les photos sont ronds) */
+.repere--plan { border-radius: 7px; }
+.repere--cible { outline: 3px solid var(--attention); outline-offset: 2px; }
+.plan-gps {
+  position: absolute; left: 10px; bottom: 12px; z-index: 3; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px;
+  background: #0b1020e6; color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 4px 14px #0005;
+}
+.apercu__note { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.35; }
+.legende__carre { width: 18px; height: 18px; border-radius: 4px; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); flex: none; }
+.grille--choix-plans { max-height: 60vh; overflow: auto; }
+.grille--choix-plans .plan-carte img { aspect-ratio: 16 / 9; }
+#e-plan .barre-bas .btn { padding-left: 12px; padding-right: 12px; }
+.puce--plan { --c: var(--accent); }
+@media (max-width: 400px) { .derniere__btn { padding: 0 9px; font-size: 12px; } .derniere { gap: 6px; } }

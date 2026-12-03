@@ -24,6 +24,7 @@
     const items = [];
     for (const d of visibles) {
       const photos = await RP.photosDuDossier(d.id);
+      const nbPlans = await RP.db.compter('plans', d.id);
       if (moi !== jeton) return;
       const aAnnoter = photos.filter((p) => p.aAnnoter).length;
       const { fait, total } = RP.batiment.progression(d);
@@ -39,6 +40,7 @@
             el('span', { class: 'dossier__meta' },
               el('b', { text: RP.pluriel(photos.length, 'photo') }),
               el('span', { text: `fiche ${fait}/${total}` }),
+              nbPlans ? el('span', { text: RP.pluriel(nbPlans, 'plan') }) : null,
               aAnnoter ? el('span', { class: 'meta-alerte', text: `⚑ ${aAnnoter} à annoter` }) : null))),
         el('button', {
           class: 'dossier__suppr', type: 'button', 'aria-label': 'Supprimer la visite ' + d.nom, title: 'Supprimer',
@@ -88,6 +90,11 @@
     $('#fiche-progression').textContent = `${fait} / ${total} renseignés`;
     $('#fiche-jauge').style.width = Math.round(fait / total * 100) + '%';
     const photos = await RP.photosDuDossier(d.id);
+    const plans = await RP.plans.plansDuDossier(d.id);
+    const situees = new Set(plans.flatMap((pl) => (pl.reperes || []).map((r) => r.photoId)));
+    $('#plans-resume').textContent = plans.length
+      ? `${RP.pluriel(plans.length, 'plan')} · ${situees.size} photo${situees.size > 1 ? 's' : ''} située${situees.size > 1 ? 's' : ''}`
+      : 'Image, PDF, carte IGN';
     const num = RP.numeros(photos);
     const aAnnoter = photos.filter((p) => p.aAnnoter).length;
     if (!aAnnoter) filtreAnnoter = false;
@@ -111,6 +118,8 @@
         if ((p.observation || '').trim()) icones.push(el('span', { title: 'Note' }, '💬'));
         const nr = RP.reperesDe(p).length;
         if (nr) icones.push(el('span', { title: 'Repères' }, '◎' + nr));
+        if (situees.has(p.id)) icones.push(el('span', { title: 'Située sur un plan' }, '🗺'));
+        if (p.exterieure && p.gps) icones.push(el('span', { title: 'Géolocalisée' }, '📍'));
         if (p.aAnnoter) icones.push(el('span', { class: 'icone-drapeau', title: 'À annoter' }, '⚑'));
         return el('li', {}, el('button', {
           class: 'vignette', type: 'button', style: `--pastille:${RP.couleurPhoto(d, p)}`,
@@ -189,6 +198,7 @@
     $('#recherche-dossiers').addEventListener('input', afficher);
     $('#btn-capture').addEventListener('click', () => RP.capture.ouvrir());
     $('#btn-fiche').addEventListener('click', () => RP.batiment.ouvrir());
+    $('#btn-plans').addEventListener('click', () => RP.plans.ouvrirListe());
     $('#btn-cloture').addEventListener('click', () => RP.cloture.ouvrir());
     $('#btn-filtre-annoter').addEventListener('click', () => { filtreAnnoter = !filtreAnnoter; afficherVisite(); });
     $('#btn-importer-photos').addEventListener('click', () => $('#in-galerie').click());

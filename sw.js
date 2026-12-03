@@ -1,11 +1,12 @@
 /* Service worker : met l'appli en cache pour qu'elle fonctionne hors ligne.
    Changer VERSION à chaque mise en ligne pour forcer la mise à jour. */
-const VERSION = 'visite-express-v1.0.6';
+const VERSION = 'visite-express-v1.1.0';
 const FICHIERS = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=1.0.6', './css/visite.css?v=1.0.6',
-  './js/core.js?v=1.0.6', './js/visites.js?v=1.0.6', './js/capture.js?v=1.0.6', './js/photo.js?v=1.0.6',
-  './js/annotation.js?v=1.0.6', './js/batiment.js?v=1.0.6', './js/cloture.js?v=1.0.6',
-  './lib/jszip.min.js', './lib/jspdf.umd.min.js',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=1.1.0', './css/visite.css?v=1.1.0',
+  './js/core.js?v=1.1.0', './js/visites.js?v=1.1.0', './js/capture.js?v=1.1.0', './js/photo.js?v=1.1.0',
+  './js/annotation.js?v=1.1.0', './js/plans.js?v=1.1.0', './js/carte.js?v=1.1.0',
+  './js/batiment.js?v=1.1.0', './js/cloture.js?v=1.1.0',
+  './lib/jszip.min.js', './lib/jspdf.umd.min.js', './lib/pdf.min.js', './lib/pdf.worker.min.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', (e) => {

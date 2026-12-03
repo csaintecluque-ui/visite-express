@@ -13,7 +13,7 @@
   const video = $('#camera-video');
   const qualite = { width: { ideal: 4032 }, height: { ideal: 3024 } };
   let flux = null, cameras = [], indice = 0, occupe = false, verrouEcran = null;
-  let derniere = null, total = 0;
+  let derniere = null, total = 0, nbPlans = 0;
 
   /* ================================================================ Pièces */
   function rendrePieces() {
@@ -114,6 +114,7 @@
   /* ================================================================ Dernière photo */
   async function rafraichir() {
     const photos = await RP.photosDuDossier(RP.etat.dossier.id);
+    nbPlans = await RP.db.compter('plans', RP.etat.dossier.id);
     total = photos.length;
     derniere = photos[photos.length - 1] || null;
     majDerniere();
@@ -132,6 +133,7 @@
     const dr = $('#btn-derniere-drapeau');
     dr.setAttribute('aria-pressed', String(Boolean(derniere.aAnnoter)));
     dr.textContent = derniere.aAnnoter ? '⚑ À annoter' : '⚑ Plus tard';
+    $('#btn-derniere-plan').hidden = !nbPlans;
     const nr = RP.reperesDe(derniere).length;
     $('#btn-derniere-reperes').textContent = nr ? `◎ ${RP.pluriel(nr, 'repère')}` : '◎ Repères';
   }
@@ -139,6 +141,13 @@
     const d = RP.etat.dossier;
     derniere = await RP.creerPhoto(fichier, d.pieceCourante ? [d.pieceCourante] : []);
     total++;
+    /* Pièce extérieure (façade, toiture, jardin…) : photo géolocalisée d'office, en arrière-plan */
+    const piece = RP.pieceDe(d, derniere);
+    if (piece && RP.pieceExterieure(piece.libelle)) {
+      derniere.exterieure = true;
+      await RP.db.ecrire('photos', derniere);
+      RP.geolocaliserPhoto(derniere).catch(() => { /* position indisponible : saisie possible sur la fiche */ });
+    }
     majDerniere();
     RP.majDossier(d);
     RP.demanderPersistance();
@@ -253,6 +262,7 @@
     });
     const ouvrirDerniere = () => { if (derniere) RP.photo.ouvrir(derniere.id); };
     $('#btn-derniere-reperes').addEventListener('click', () => { if (derniere) RP.photo.ouvrir(derniere.id, { repere: true }); });
+    $('#btn-derniere-plan').addEventListener('click', () => { if (derniere) RP.plans.situerPhoto(derniere.id); });
     $('#btn-derniere-vignette').addEventListener('click', ouvrirDerniere);
     $('#btn-basculer-camera').addEventListener('click', () => {
       if (cameras.length < 2) return;
