@@ -10,7 +10,7 @@ Prototype de test pour les visites commerciales avant devis. Le besoin : monter 
 | Pièce collante | Barre de pièces au-dessus du viseur ; la pièce choisie s'applique à toutes les photos suivantes (tag de localisation). Le choix « Chambre » propose ensuite « Chambre 2 ». | Une seule action par pièce, pas une par photo. |
 | Note sur la dernière photo | Bouton 🎤 à côté du déclencheur : fenêtre de note rattachée à la dernière photo (champ `observation`), curseur placé dans le champ **dans le geste même** pour que le clavier s'ouvre aussi sur iPhone ; on dicte avec le micro du clavier. Sans photo : note générale. La dictée du navigateur (Web Speech) reste en option dans les réglages : sur iPhone, Safari ne renvoie souvent que des résultats provisoires, l'appli les conserve à la fin de l'écoute. | Noter sans taper ni ouvrir la photo, y compris hors ligne. |
 | ⚑ À annoter plus tard | Bascule sur la dernière photo (et dans sa fiche) ; compteur et filtre sur le tableau de bord ; rappel avant le PDF. | Reporter l'annotation détaillée au bureau. |
-| Repères en un toucher | Dans la fiche photo, un toucher pose un cercle rouge numéroté ; un toucher dessus l'enlève ; renumérotation automatique ; « ↶ Dernier repère ». Les repères sont des formes d'annotation : l'éditeur complet peut les déplacer ou les supprimer. | Désigner une zone en une seconde ; la note dit « repère 1 : … ». |
+| Repères numérotés avec note | « ＋ Repère » (ou ◎ depuis la caméra), puis un toucher sur la photo : cercle rouge numéroté posé à cet endroit et ligne « Note du repère n » ouverte, curseur dedans (clavier prêt pour la dictée). Un repère à la fois ; hors de ce mode, toucher la photo ne pose rien (évite les repères posés par erreur). Suppression par 🗑 dans la liste, renumérotation automatique. Les repères sont des formes d'annotation : l'éditeur complet peut les déplacer. | Désigner une zone et la commenter en quelques secondes. |
 | Fiche bâtiment | Champs en touches (choix, compteurs +/−), enregistrés au fil de l'eau ; jauge « x / n renseignés ». Lignes modifiables par visite : ajouter (oui/non, choix unique ou multiples, nombre, texte, titre de section), retirer, renommer, déplacer, modifier les choix ; « En faire mon modèle » pour les visites suivantes. Repère réglementaire selon la date du permis. | Une fiche adaptée au type de site (logement, tertiaire, industriel…), sans clavier. |
 | Clôture | Résumé texte à copier ; mail de demande de documents ; compte rendu PDF ; ZIP. | Sortir de la visite avec tout le nécessaire pour le devis. |
 
@@ -53,11 +53,13 @@ photo.aAnnoter = true | false;
 **Annotation « repère »** (nouvelle forme dans `photo.annotations`)
 
 ```js
-{ id, type: "repere", x, y, n, taille, couleur }   // x, y en pixels de l'image ; taille = diamètre
+{ id, type: "repere", x, y, n, taille, couleur, note }   // x, y en pixels de l'image ; taille = diamètre ; note = texte du repère
 // rendu : disque plein (couleur), contour blanc, numéro n centré en blanc gras
 ```
 
 **Archive ZIP** : `donnees.json` contient ces champs en plus ; un fichier `resume.txt` est ajouté.
+
+**Zoom sur iPhone** : `touch-action: manipulation` sur la page, `maximum-scale=1` dans la balise viewport et blocage de `gesturestart` évitent le zoom de la page au double toucher et au pincement. Pour la caméra en direct, l'appli choisit l'objectif arrière principal plutôt que la caméra virtuelle multi-objectifs d'iOS, qui change d'objectif toute seule de près.
 
 ## 3. Compatibilité constatée
 

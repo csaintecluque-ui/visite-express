@@ -8,7 +8,7 @@ Appli web installable (PWA) pour les visites commerciales avant devis : photos c
 2. **Photos & notes** : choisir la pièce une fois en haut (« pièce collante »), puis enchaîner les photos.
    - 🎤 **Note** : ouvre une note rattachée à la dernière photo (sans photo : note générale de la visite), curseur déjà dans le champ : on touche le micro du clavier du téléphone et on parle, puis « Enregistrer ».
    - **⚑ Plus tard** : marque la dernière photo « à annoter » pour la reprendre au bureau.
-   - **◎ Repères** : ouvre la photo ; chaque toucher pose un repère numéroté (1, 2, 3…), un toucher sur un repère l'enlève.
+   - **◎ Repères** : ouvre la photo prête à recevoir un repère ; un toucher le pose (1, 2, 3…) et ouvre sa ligne de note, clavier prêt pour la dictée. « ＋ Repère » pour le suivant ; 🗑 pour en supprimer un (renumérotation automatique). Hors de ce mode, toucher la photo ne pose rien.
 3. **Fiche bâtiment** : remplie en touchant des choix ou des compteurs +/−. Les lignes s'adaptent à chaque visite : **＋ Ajouter une ligne** (oui/non, choix, nombre, texte, section), **✎** pour retirer, renommer, déplacer ou modifier les choix. « En faire mon modèle » reprend la fiche pour les visites suivantes.
 4. **Clôturer** : résumé texte (devis, Registre, BlueGen), mail des documents manquants pré-coché d'après la fiche, compte rendu PDF, sauvegarde ZIP.
 

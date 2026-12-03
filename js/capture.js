@@ -89,9 +89,15 @@
         cameras = (await navigator.mediaDevices.enumerateDevices()).filter((c) => c.kind === 'videoinput');
         const actuel = flux.getVideoTracks()[0]?.getSettings?.().deviceId;
         indice = Math.max(0, cameras.findIndex((c) => c.deviceId === actuel));
-        const arriere = cameras.findIndex((c) => /back|rear|arri[eè]re|environment/i.test(c.label));
-        if (arriere >= 0 && arriere !== indice && /front|avant|user|facetime/i.test(cameras[indice]?.label || '')) {
-          indice = arriere;
+        /* On préfère l'objectif arrière principal : sur iPhone, la caméra « multi-objectifs »
+           change d'objectif toute seule de près (effet de zoom qui saute). */
+        const arrieres = cameras.map((c, i) => ({ c, i })).filter((x) => /back|rear|arri[eè]re|environment/i.test(x.c.label));
+        const principal = arrieres.find((x) => !/ultra|dual|double|triple|t[ée]l[ée]|wide|grand|macro|desk|bureau/i.test(x.c.label));
+        const actuelle = cameras[indice]?.label || '';
+        const surAvant = /front|avant|user|facetime/i.test(actuelle);
+        const cible = principal || arrieres[0];
+        if (cible && cible.i !== indice && (surAvant || (principal && arrieres.some((x) => x.i === indice)))) {
+          indice = cible.i;
           return demarrer();
         }
       } else {
@@ -246,7 +252,7 @@
       RP.toast(derniere.aAnnoter ? 'Marquée « à annoter plus tard »' : 'Marque retirée', 1400);
     });
     const ouvrirDerniere = () => { if (derniere) RP.photo.ouvrir(derniere.id); };
-    $('#btn-derniere-reperes').addEventListener('click', ouvrirDerniere);
+    $('#btn-derniere-reperes').addEventListener('click', () => { if (derniere) RP.photo.ouvrir(derniere.id, { repere: true }); });
     $('#btn-derniere-vignette').addEventListener('click', ouvrirDerniere);
     $('#btn-basculer-camera').addEventListener('click', () => {
       if (cameras.length < 2) return;

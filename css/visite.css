@@ -65,8 +65,19 @@
 
 /* ---------- Fiche photo ---------- */
 .fiche__visuel--reperes { touch-action: manipulation; }
-.fiche__visuel canvas { display: block; max-width: 100%; max-height: 62dvh; width: auto; height: auto; cursor: crosshair; }
-.aide-reperes { margin: 0; font-size: 13px; color: var(--ink-2); text-align: center; }
+/* Pas de zoom de la page au double toucher ni au pincement (iPhone) */
+html { touch-action: manipulation; }
+.fiche__visuel canvas { display: block; max-width: 100%; max-height: 62dvh; width: auto; height: auto; }
+.fiche__visuel--attente { outline: 4px solid #e8a400; outline-offset: -4px; }
+.fiche__visuel--attente canvas { cursor: crosshair; }
+.aide-reperes { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff7dd; color: #4a3300; font-weight: 700; font-size: 15px; text-align: center; }
+.liste-reperes { display: grid; gap: 8px; }
+.repere-ligne { display: flex; align-items: center; gap: 8px; }
+.repere-ligne input { flex: 1; }
+.repere-ligne__num {
+  width: 34px; height: 34px; flex: none; border-radius: 99px; background: #E53935; color: #fff;
+  font-weight: 800; display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line);
+}
 .bascule { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 14px; border-radius: var(--rayon); border: 1px solid var(--line); background: var(--surface); font-weight: 700; }
 .bascule input { width: 24px; height: 24px; accent-color: #e8a400; flex: none; }
 .puces--grille { max-height: 52vh; overflow: auto; margin-top: 10px; }

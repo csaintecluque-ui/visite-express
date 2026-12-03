@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.0.2';
+  RP.VERSION = '1.0.3';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */
@@ -559,6 +559,8 @@
 
   RP.demarrer = () => {
     RP.nav.init();
+    /* iPhone : pas de zoom de la page au pincement (les écrans d'annotation gèrent leur propre zoom) */
+    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
     RP.theme.appliquer(RP.theme.get());
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => RP.theme.appliquer(RP.theme.get()));
     RP.$('#btn-theme').addEventListener('click', RP.theme.basculer);

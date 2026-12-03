@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#1240e0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Visite">
@@ -10,8 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/app.css?v=1.0.2">
-  <link rel="stylesheet" href="css/visite.css?v=1.0.2">
+  <link rel="stylesheet" href="css/app.css?v=1.0.3">
+  <link rel="stylesheet" href="css/visite.css?v=1.0.3">
   <script>
     try {
       const t = localStorage.getItem('vx-theme');
@@ -146,16 +146,20 @@
   </header>
   <main class="fiche">
     <div class="fiche__visuel fiche__visuel--reperes">
-      <canvas id="photo-canvas" aria-label="Photo : touchez pour poser un repère numéroté"></canvas>
+      <canvas id="photo-canvas" aria-label="Photo"></canvas>
       <button id="btn-photo-prec" class="fiche__nav fiche__nav--prec" type="button" aria-label="Photo précédente">‹</button>
       <button id="btn-photo-suiv" class="fiche__nav fiche__nav--suiv" type="button" aria-label="Photo suivante">›</button>
     </div>
     <div class="fiche__panneau">
-      <p class="aide-reperes">Touchez la photo pour poser un repère numéroté ; touchez un repère pour l'enlever.</p>
+      <p id="aide-reperes" class="aide-reperes" hidden>👆 Touchez l'endroit du repère sur la photo</p>
       <div class="actions actions--deux">
-        <button id="btn-repere-annuler" class="btn" type="button" disabled>↶ Dernier repère</button>
+        <button id="btn-repere-ajouter" class="btn btn--principal" type="button">＋ Repère</button>
         <button id="btn-editeur" class="btn" type="button">✏️ Éditeur complet</button>
       </div>
+      <section id="bloc-reperes" class="bloc" hidden>
+        <div class="bloc__entete"><h2>Repères</h2></div>
+        <div id="liste-reperes" class="liste-reperes"></div>
+      </section>
       <section class="bloc">
         <div class="bloc__entete">
           <h2>Note</h2>
@@ -437,13 +441,13 @@
 
 <script src="lib/jszip.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
-<script src="js/core.js?v=1.0.2"></script>
-<script src="js/visites.js?v=1.0.2"></script>
-<script src="js/capture.js?v=1.0.2"></script>
-<script src="js/photo.js?v=1.0.2"></script>
-<script src="js/annotation.js?v=1.0.2"></script>
-<script src="js/batiment.js?v=1.0.2"></script>
-<script src="js/cloture.js?v=1.0.2"></script>
+<script src="js/core.js?v=1.0.3"></script>
+<script src="js/visites.js?v=1.0.3"></script>
+<script src="js/capture.js?v=1.0.3"></script>
+<script src="js/photo.js?v=1.0.3"></script>
+<script src="js/annotation.js?v=1.0.3"></script>
+<script src="js/batiment.js?v=1.0.3"></script>
+<script src="js/cloture.js?v=1.0.3"></script>
 <script>RP.demarrer();</script>
 </body>
 </html>

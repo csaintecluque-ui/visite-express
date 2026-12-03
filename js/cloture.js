@@ -64,12 +64,11 @@
         L.push(`▸ ${g.titre}`);
         for (const p of g.photos) {
           const rem = RP.tagsDe(d, p, 'remarque').map((t) => t.libelle);
-          const nr = RP.reperesDe(p).length;
           const morceaux = [`Photo ${num.get(p.id)}`];
           if (rem.length) morceaux.push(rem.join(', '));
-          if (nr) morceaux.push(RP.pluriel(nr, 'repère'));
           if ((p.observation || '').trim()) morceaux.push(p.observation.trim().replace(/\s*\n\s*/g, ' '));
           L.push(`  • ${morceaux.join(' — ')}${p.aAnnoter ? ' [à annoter]' : ''}`);
+          for (const f of RP.reperesDe(p)) L.push(`      Repère ${f.n} : ${(f.note || '').trim() || '(sans note)'}`);
         }
       }
     }
@@ -322,8 +321,22 @@
           }
           yi += 2.5;
         }
-        const nr = RP.reperesDe(p).length;
-        if (nr) { rubrique('REPÈRES'); police('normal', 9.5); pdf.text(nr === 1 ? 'Repère 1' : `Repères 1 à ${nr}`, xi, yi); yi += lh + 2.5; }
+        const reperes = RP.reperesDe(p);
+        if (reperes.length) {
+          rubrique('REPÈRES');
+          for (const f of reperes) {
+            if (yi > ymax - 2) break;
+            const lg = pdf.splitTextToSize(txt((f.note || '').trim() || '-'), li - 6);
+            pdf.setFillColor(229, 57, 53);
+            pdf.circle(xi + 2.1, yi - 1.2, 2.1, 'F');
+            police('bold', 7, [255, 255, 255]);
+            pdf.text(String(f.n), xi + 2.1, yi - 1.1, { align: 'center', baseline: 'middle' });
+            police('normal', 9.5);
+            pdf.text(lg, xi + 6, yi);
+            yi += lg.length * lh + 0.8;
+          }
+          yi += 2;
+        }
         const note = (p.observation || '').trim();
         if (note) {
           rubrique('NOTE');

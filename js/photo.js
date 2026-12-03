@@ -1,8 +1,10 @@
 /* ======================================================================
    photo.js — fiche rapide d'une photo.
-   Un toucher sur la photo pose un repère numéroté (1, 2, 3…) ; un toucher
-   sur un repère l'enlève. Les repères sont des formes « repere » de la
-   liste d'annotations : l'éditeur complet peut ensuite les déplacer.
+   « ＋ Repère », puis un toucher sur la photo : un repère numéroté y est
+   posé et une ligne « Note du repère n » s'ouvre aussitôt, clavier prêt
+   pour la dictée. Hors de ce mode, toucher la photo ne pose rien.
+   Les repères sont des formes « repere » (avec leur note) de la liste
+   d'annotations : l'éditeur complet peut ensuite les déplacer.
    ====================================================================== */
 'use strict';
 (() => {
@@ -10,10 +12,15 @@
   const canvas = $('#photo-canvas');
   const ctx = canvas.getContext('2d');
   let photo = null, image = null, voisins = {}, numero = 0, minuteurObs = null;
+  let modeRepere = false;
+  let notesEnAttente = null, minuteurNotes = null;   // notes de repères pas encore enregistrées
   let file = Promise.resolve();   // enregistrements successifs, dans l'ordre
 
-  async function ouvrir(id) {
-    if (await charger(id)) RP.nav.aller('e-photo');
+  /* options.repere : ouvre directement en attente d'un repère (bouton ◎ de la caméra) */
+  async function ouvrir(id, options = {}) {
+    if (!(await charger(id))) return;
+    RP.nav.aller('e-photo');
+    if (options.repere) activerRepere(true);
   }
 
   async function charger(id) {
@@ -42,7 +49,8 @@
     majSousTitre(photos.length);
     rendrePieces();
     rendreRemarques();
-    majBoutons();
+    activerRepere(false);
+    rendreReperes();
     return true;
   }
   function majSousTitre(nb) {
@@ -53,9 +61,6 @@
   function dessiner() {
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     for (const f of photo.annotations) RP.annotation.dessinerForme(ctx, f);
-  }
-  function majBoutons() {
-    $('#btn-repere-annuler').disabled = !RP.reperesDe(photo).length;
   }
 
   /* ---- Enregistrement des annotations (+ aperçu et vignette à jour) ---- */
@@ -84,30 +89,83 @@
     await RP.db.ecrire('photos', photo);
     RP.majDossier(RP.etat.dossier);
   }
+  async function enregistrerNotesReperes() {
+    clearTimeout(minuteurNotes);
+    const p = notesEnAttente;
+    notesEnAttente = null;
+    if (p) await RP.db.ecrire('photos', p);
+  }
   async function terminer() {
     await enregistrerObservation();
+    await enregistrerNotesReperes();
     await file;
   }
 
-  /* ---- Repères en un toucher ---- */
+  /* ---- Repères : « ＋ Repère » puis un toucher sur la photo ---- */
   function renumeroter() { RP.reperesDe(photo).forEach((f, i) => { f.n = i + 1; }); }
+  function activerRepere(oui) {
+    modeRepere = oui;
+    $('.fiche__visuel--reperes').classList.toggle('fiche__visuel--attente', oui);
+    $('#aide-reperes').hidden = !oui;
+    const b = $('#btn-repere-ajouter');
+    b.textContent = oui ? '✕ Annuler' : '＋ Repère';
+    b.classList.toggle('btn--principal', !oui);
+    b.classList.toggle('btn--attention', oui);
+    if (oui) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function surToucher(e) {
+    if (!modeRepere) {
+      RP.toast('Pour poser un repère : « ＋ Repère », puis touchez la photo', 1800);
+      return;
+    }
     const r = canvas.getBoundingClientRect();
     const p = { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
-    const reperes = RP.reperesDe(photo);
-    const touche = [...reperes].reverse().find((f) => Math.hypot(p.x - f.x, p.y - f.y) < f.taille * 0.8);
-    if (touche) {
-      photo.annotations.splice(photo.annotations.indexOf(touche), 1);
-    } else {
-      photo.annotations.push({
-        id: RP.uid(), type: 'repere', x: Math.round(p.x), y: Math.round(p.y), n: 0,
-        taille: Math.round(Math.max(canvas.width, canvas.height) * 0.065), couleur: '#E53935',
-      });
-      navigator.vibrate?.(15);
-    }
+    const f = {
+      id: RP.uid(), type: 'repere', x: Math.round(p.x), y: Math.round(p.y), n: 0, note: '',
+      taille: Math.round(Math.max(canvas.width, canvas.height) * 0.065), couleur: '#E53935',
+    };
+    photo.annotations.push(f);
+    navigator.vibrate?.(15);
+    activerRepere(false);
     renumeroter();
     dessiner();
-    majBoutons();
+    rendreReperes();
+    enregistrer();
+    /* Le clavier s'ouvre dans la note du repère (focus pendant le toucher : indispensable sur iPhone) */
+    const champ = document.getElementById('note-repere-' + f.id);
+    if (champ) RP.dictee.clavier(champ);
+  }
+  function rendreReperes() {
+    const reperes = RP.reperesDe(photo);
+    $('#bloc-reperes').hidden = !reperes.length;
+    $('#liste-reperes').replaceChildren(...reperes.map((f) => {
+      const champ = el('input', {
+        id: 'note-repere-' + f.id, type: 'text', value: f.note || '', autocomplete: 'off', enterkeyhint: 'done',
+        placeholder: `Note du repère ${f.n}…`, 'aria-label': `Note du repère ${f.n}`,
+      });
+      champ.addEventListener('input', () => {
+        f.note = champ.value;
+        notesEnAttente = photo;
+        clearTimeout(minuteurNotes);
+        minuteurNotes = setTimeout(enregistrerNotesReperes, 600);
+      });
+      champ.addEventListener('blur', enregistrerNotesReperes);
+      champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
+      return el('div', { class: 'repere-ligne' },
+        el('span', { class: 'repere-ligne__num', text: String(f.n) }),
+        champ,
+        el('button', { class: 'mini mini--danger', type: 'button', 'aria-label': `Supprimer le repère ${f.n}`, onclick: () => supprimerRepere(f) }, '🗑'));
+    }));
+  }
+  async function supprimerRepere(f) {
+    if ((f.note || '').trim()) {
+      const ok = await RP.confirmer(`Supprimer le repère ${f.n} ?`, 'Sa note sera effacée. Les repères suivants seront renumérotés.', 'Supprimer');
+      if (!ok) return;
+    }
+    photo.annotations.splice(photo.annotations.indexOf(f), 1);
+    renumeroter();
+    dessiner();
+    rendreReperes();
     enregistrer();
   }
 
@@ -193,15 +251,7 @@
 
   function init() {
     canvas.addEventListener('click', surToucher);
-    $('#btn-repere-annuler').addEventListener('click', () => {
-      const r = RP.reperesDe(photo);
-      if (!r.length) return;
-      photo.annotations.splice(photo.annotations.indexOf(r[r.length - 1]), 1);
-      renumeroter();
-      dessiner();
-      majBoutons();
-      enregistrer();
-    });
+    $('#btn-repere-ajouter').addEventListener('click', () => activerRepere(!modeRepere));
     $('#btn-editeur').addEventListener('click', async () => { await terminer(); RP.annotation.ouvrir(photo); });
     $('#btn-supprimer-photo').addEventListener('click', supprimer);
     $('#btn-photo-prec').addEventListener('click', () => { RP.dictee.arreter(); charger(voisins.prec); });
@@ -222,7 +272,7 @@
       if (e.key === 'ArrowRight' && voisins.suiv) charger(voisins.suiv);
     });
     RP.nav.entrer['e-photo'] = async () => { if (!photo || !(await charger(photo.id))) RP.nav.retour(); };
-    RP.nav.quitter['e-photo'] = () => { RP.dictee.arreter(); terminer(); };
+    RP.nav.quitter['e-photo'] = () => { RP.dictee.arreter(); activerRepere(false); terminer(); };
   }
 
   RP.photo = { init, ouvrir };
