@@ -6,7 +6,7 @@
 'use strict';
 (() => {
   const RP = (window.RP = {});
-  RP.VERSION = '1.0.4';
+  RP.VERSION = '1.0.5';
   RP.etat = { dossier: null, photoId: null, plan: null };
 
   /* ---------------------------------------------------------------- DOM */
@@ -118,14 +118,29 @@
     (await RP.db.parDossier('photos', dossierId)).sort((a, b) => a.dateCreation - b.dateCreation);
   RP.numeros = (photos) => new Map(photos.map((p, i) => [p.id, i + 1]));
 
-  /* Couleurs des remarques (repères, pastilles) : rang de la remarque dans le dossier */
-  RP.PALETTE = ['#D62828', '#7B2CBF', '#1D4ED8', '#0F9D76', '#EA580C', '#4338CA', '#65A30D', '#DB2777', '#0891B2', '#92400E'];
+  /* Couleurs des remarques (thèmes des repères, pastilles des photos).
+     Les thèmes courants ont une couleur fixe, la même dans toutes les visites ;
+     les autres prennent une couleur de la palette, dans l'ordre de création. */
+  const cle = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  RP.COULEURS_THEMES = {
+    amiante: '#D62828', plomb: '#1D4ED8', gaz: '#EA580C', electricite: '#CA8A04', termites: '#92400E',
+    merule: '#A16207', humidite: '#0891B2', infiltration: '#0E7490', fissure: '#7B2CBF', degradation: '#DB2777',
+    'materiau suspect': '#9F1239', radon: '#4D7C0F', dpe: '#15803D',
+  };
+  RP.PALETTE = ['#4338CA', '#65A30D', '#0F766E', '#9333EA', '#C2410C', '#0369A1', '#A21CAF', '#3F6212'];
   RP.GRIS = '#64748B';
+  RP.COULEUR_REPERE = '#1F2937';   /* repère sans thème */
   RP.remarques = (dossier) => (dossier.tags || []).filter((t) => t.type === 'remarque');
   RP.couleurRemarque = (dossier, tagId) => {
-    const i = RP.remarques(dossier).findIndex((t) => t.id === tagId);
-    return i < 0 ? RP.GRIS : RP.PALETTE[i % RP.PALETTE.length];
+    const rem = RP.remarques(dossier);
+    const t = rem.find((x) => x.id === tagId);
+    if (!t) return RP.GRIS;
+    const fixe = RP.COULEURS_THEMES[cle(t.libelle)];
+    if (fixe) return fixe;
+    const libres = rem.filter((x) => !RP.COULEURS_THEMES[cle(x.libelle)]);
+    return RP.PALETTE[libres.indexOf(t) % RP.PALETTE.length];
   };
+  RP.themeDe = (dossier, f) => (f.theme ? RP.remarques(dossier).find((t) => t.id === f.theme) || null : null);
   RP.couleurPhoto = (dossier, photo) => {
     const t = RP.remarques(dossier).find((r) => (photo?.tags || []).includes(r.id));
     return t ? RP.couleurRemarque(dossier, t.id) : RP.GRIS;

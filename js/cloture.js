@@ -68,7 +68,10 @@
           if (rem.length) morceaux.push(rem.join(', '));
           if ((p.observation || '').trim()) morceaux.push(p.observation.trim().replace(/\s*\n\s*/g, ' '));
           L.push(`  • ${morceaux.join(' — ')}${p.aAnnoter ? ' [à annoter]' : ''}`);
-          for (const f of RP.reperesDe(p)) L.push(`      Repère ${f.n} : ${(f.note || '').trim() || '(sans note)'}`);
+          for (const f of RP.reperesDe(p)) {
+            const th = RP.themeDe(d, f);
+            L.push(`      Repère ${f.n}${th ? ' (' + th.libelle + ')' : ''} : ${(f.note || '').trim() || '(sans note)'}`);
+          }
         }
       }
     }
@@ -284,10 +287,11 @@
         police('normal', 9);
         const lt = pdf.splitTextToSize(txt(`Photo ${num.get(p.id)} · ${piece ? piece.libelle : 'sans pièce'}`), 44);
         police('bold', 10);
-        const ln = pdf.splitTextToSize(txt((f.note || '').trim() || '-'), LP - 2 * M - 62);
+        const th = RP.themeDe(d, f);
+        const ln = pdf.splitTextToSize(txt((th ? th.libelle + ' — ' : '') + ((f.note || '').trim() || '-')), LP - 2 * M - 62);
         const h = Math.max(lt.length, ln.length) * 10 * MM * 1.25 + 3.4;
         saut(h);
-        pdf.setFillColor(229, 57, 53);
+        pdf.setFillColor(...rgb(f.couleur || RP.COULEUR_REPERE));
         pdf.circle(M + 3.2, y + 3.6, 3, 'F');
         police('bold', f.n > 99 ? 6.5 : 8, [255, 255, 255]);
         pdf.text(String(f.n), M + 3.2, y + 3.7, { align: 'center', baseline: 'middle' });
@@ -353,8 +357,9 @@
           rubrique('REPÈRES');
           for (const f of reperes) {
             if (yi > ymax - 2) break;
-            const lg = pdf.splitTextToSize(txt((f.note || '').trim() || '-'), li - 6);
-            pdf.setFillColor(229, 57, 53);
+            const th = RP.themeDe(d, f);
+            const lg = pdf.splitTextToSize(txt((th ? th.libelle + ' — ' : '') + ((f.note || '').trim() || '-')), li - 6);
+            pdf.setFillColor(...rgb(f.couleur || RP.COULEUR_REPERE));
             pdf.circle(xi + 2.1, yi - 1.2, 2.1, 'F');
             police('bold', 7, [255, 255, 255]);
             pdf.text(String(f.n), xi + 2.1, yi - 1.1, { align: 'center', baseline: 'middle' });

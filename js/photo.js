@@ -135,9 +135,17 @@
     const r = canvas.getBoundingClientRect();
     const p = { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
     const f = {
-      id: RP.uid(), type: 'repere', x: Math.round(p.x), y: Math.round(p.y), n: 0, note: '',
-      taille: Math.round(Math.max(canvas.width, canvas.height) * 0.065), couleur: '#E53935',
+      id: RP.uid(), type: 'repere', x: Math.round(p.x), y: Math.round(p.y), n: 0, note: '', theme: null,
+      taille: Math.round(Math.max(canvas.width, canvas.height) * 0.065), couleur: RP.COULEUR_REPERE,
     };
+    /* Le nouveau repère reprend le thème du précédent (série de points amiante, par exemple) */
+    const d = RP.etat.dossier;
+    const precedent = d.themeRepere && RP.remarques(d).find((t) => t.id === d.themeRepere);
+    if (precedent) {
+      f.theme = precedent.id;
+      f.couleur = RP.couleurRemarque(d, precedent.id);
+      if (!photo.tags.includes(precedent.id)) { photo.tags.push(precedent.id); rendreRemarques(); }
+    }
     photo.annotations.push(f);
     navigator.vibrate?.(15);
     activerRepere(false);
@@ -165,11 +173,50 @@
       });
       champ.addEventListener('blur', enregistrerNotesReperes);
       champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
-      return el('div', { class: 'repere-ligne' },
-        el('span', { class: 'repere-ligne__num', text: String(f.n) }),
-        champ,
-        el('button', { class: 'mini mini--danger', type: 'button', 'aria-label': `Supprimer le repère ${f.n}`, onclick: () => supprimerRepere(f) }, '🗑'));
+      return el('div', { class: 'repere-bloc' },
+        el('div', { class: 'repere-ligne' },
+          el('span', { class: 'repere-ligne__num', style: `background:${f.couleur || RP.COULEUR_REPERE}`, text: String(f.n) }),
+          champ,
+          el('button', { class: 'mini mini--danger', type: 'button', 'aria-label': `Supprimer le repère ${f.n}`, onclick: () => supprimerRepere(f) }, '🗑')),
+        el('div', { class: 'puces puces--mini repere-themes' }, themesProposes().map((t) => el('button', {
+          class: 'puce puce--remarque' + (t.id ? '' : ' puce--ajout'), type: 'button',
+          'aria-pressed': String(Boolean(t.id) && f.theme === t.id), style: t.id ? `--c:${t.couleur}` : null,
+          onclick: () => choisirTheme(f, t),
+        }, t.id ? el('span', { class: 'puce__point', style: `--c:${t.couleur}` }) : null, t.id ? t.libelle : '＋ ' + t.libelle))));
     }));
+  }
+  /* Thèmes proposés sous chaque repère : remarques de la visite, puis quelques thèmes courants */
+  function themesProposes() {
+    const d = RP.etat.dossier;
+    const presents = RP.remarques(d).map((t) => ({ id: t.id, libelle: t.libelle, couleur: RP.couleurRemarque(d, t.id) }));
+    const deja = new Set(presents.map((t) => t.libelle.toLowerCase()));
+    const courants = ['Amiante', 'Plomb', 'Gaz', 'Électricité', 'Termites', 'Humidité'].filter((l) => !deja.has(l.toLowerCase())).slice(0, Math.max(2, 5 - presents.length));
+    return [...presents, ...courants.map((l) => ({ id: null, libelle: l })), { id: null, libelle: 'Autre', autre: true }];
+  }
+  async function choisirTheme(f, t) {
+    const d = RP.etat.dossier;
+    let tag = t.id ? RP.remarques(d).find((x) => x.id === t.id) : null;
+    if (!tag) {
+      const libelle = t.autre ? await RP.saisir('Nouveau thème', 'Libellé', '', 'Ex. : HAP, Fibres-ciment…') : t.libelle;
+      if (!libelle) return;
+      tag = await RP.tags.creer(libelle, 'remarque');
+      if (!tag) return;
+    }
+    if (f.theme === tag.id) {
+      f.theme = null;
+      f.couleur = RP.COULEUR_REPERE;
+      d.themeRepere = null;
+    } else {
+      f.theme = tag.id;
+      f.couleur = RP.couleurRemarque(d, tag.id);
+      d.themeRepere = tag.id;
+      if (!photo.tags.includes(tag.id)) photo.tags.push(tag.id);
+    }
+    RP.majDossier(d);
+    dessiner();
+    rendreReperes();
+    rendreRemarques();
+    enregistrer();
   }
   async function supprimerRepere(f) {
     if ((f.note || '').trim()) {

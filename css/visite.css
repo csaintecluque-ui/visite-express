@@ -132,3 +132,8 @@ select { width: 100%; min-height: 44px; padding: 8px 10px; font-size: 16px; bord
 .mini { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 17px; font-weight: 700; }
 .mini--danger { color: var(--danger); }
 .pile--fiche { margin-top: 18px; }
+
+/* Thème (couleur) de chaque repère */
+.repere-bloc { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.repere-bloc:last-child { border-bottom: 0; padding-bottom: 0; }
+.repere-themes { padding-left: 42px; }
